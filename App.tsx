@@ -1,3 +1,5 @@
+import { brandStyles, BrandLogo, brand } from './src/brand';
+import { MenuIcon } from './src/MenuIcon';
 import { BackButton } from './src/BackButton';
 import { StatusBar } from 'expo-status-bar';
 import { Feather } from '@expo/vector-icons';
@@ -5,13 +7,13 @@ import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-ca
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { acceptRoute, assignedRoutes, availableRoutes, confirmDelivery, Coordinates, hospitalDashboard, HospitalDashboard, login, markAllMobileNotificationsRead, mobileMe, MobileNotification, mobileNotifications, MobileRoute, MobileStop, MobileUser, releaseRoute, routeCatalog as loadRouteCatalog, RouteCatalogItem, routeHistory as loadRouteHistory, sendLocation, startRoute } from './src/mobileApi';
 
 import { SalesScreen } from './src/SalesScreen';
 import { HospitalScreen } from './src/HospitalScreen';
-type Screen = 'login' | 'routes' | 'catalog' | 'routeCatalog' | 'scanner' | 'history' | 'route' | 'delivery' | 'profile' | 'hospital' | 'sales';
+type Screen = 'login' | 'routeMenu' | 'routes' | 'catalog' | 'routeCatalog' | 'scanner' | 'history' | 'route' | 'delivery' | 'profile' | 'hospital' | 'sales';
 const TOKEN_KEY = 'prodifem.mobile.token';
 const DEMO_USERS = [
   { label: 'Juan Aviles - Mensajero', username: 'Juan Aviles', password: 'demo' },
@@ -43,6 +45,7 @@ async function removeStoredToken(): Promise<void> {
 }
 
 function MobileApp() {
+  const { width: windowWidth } = useWindowDimensions();
   const [screen, setScreen] = useState<Screen>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -65,6 +68,7 @@ function MobileApp() {
   const [routeSearch, setRouteSearch] = useState('');
   const [expandedCatalogRouteId, setExpandedCatalogRouteId] = useState<number | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [notificationTab, setNotificationTab] = useState<'all' | 'unread'>('all');
   const [notifications, setNotifications] = useState<MobileNotification[]>([]);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -218,9 +222,17 @@ function MobileApp() {
     }
   };
 
+  const openQrScanner = () => {
+    setScannerTab('scan');
+    setScannedRoute(null);
+    setScreen('scanner');
+  };
+
   const openSelectableRoutes = () => {
     setRouteSearch('');
-    setScreen('catalog');
+    setScannerTab('manual');
+    setScannedRoute(null);
+    setScreen('scanner');
     void refreshSelectableRoutes();
   };
 
@@ -413,6 +425,7 @@ function MobileApp() {
     <View><Text style={styles.headerTitle}>{title}</Text><Text style={styles.headerSubtitle}>{subtitle}</Text></View>
   </View>;
 
+  const CourierToolbar = () => <View style={styles.courierToolbar}><Pressable accessibilityLabel="Abrir menú" onPress={() => setProfileOpen(true)} style={styles.courierToolbarButton}><Feather name="menu" size={24} color="#232631" /></Pressable><View style={{flex:1,marginLeft:14}}><BrandLogo width={148} /></View><View style={styles.courierToolbarActions}><Pressable accessibilityLabel="Notificaciones" onPress={() => void openNotifications()} style={styles.courierToolbarButton}><Feather name="bell" size={23} color="#232631" />{notifications.some(item => !item.read_at) && <View style={styles.notificationDot} />}</Pressable><Pressable accessibilityLabel="Perfil" onPress={() => setProfileOpen(true)} style={styles.initialAvatar}><Text style={styles.initialText}>{initials(mobileUser?.name)}</Text></Pressable></View></View>;
   if (screen === 'login') return <SafeAreaView style={styles.safe}>
     <StatusBar style="dark" />
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.loginKeyboard}>
@@ -424,11 +437,17 @@ function MobileApp() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.loginComposition}>
         <View style={styles.loginForm}>
+          <View style={styles.loginBrandHeader}>
+            <BrandLogo width={Math.min(250, windowWidth - 96)} />
+            <View style={styles.loginBrandAccent} accessible={false}><View style={styles.loginAccentBlue} /><View style={styles.loginAccentGreen} /></View>
+          </View>
+          <View style={styles.loginHeadingBlock}><Text style={styles.loginHeadline}>Bienvenido.</Text><Text style={styles.loginIntro}>Tu operación, en un solo lugar.</Text></View>
           <Text style={[styles.label, styles.firstLabel]}>Usuario demo</Text>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: demoMenuOpen }} onPress={() => setDemoMenuOpen((open) => !open)} style={styles.select}>
-            <Text style={styles.selectText}>{DEMO_USERS.find((user) => user.username === username)?.label ?? 'Selecciona un usuario demo'}</Text>
-            <Text style={styles.selectIcon}>⌄</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Seleccionar usuario demo" accessibilityState={{ expanded: demoMenuOpen }} onPress={() => setDemoMenuOpen((open) => !open)} style={[styles.select, styles.loginSelect]}>
+            <Text style={[styles.selectText, styles.loginSelectText]}>{DEMO_USERS.find((user) => user.username === username)?.label ?? 'Selecciona un usuario demo'}</Text>
+            <Feather name={demoMenuOpen ? 'chevron-up' : 'chevron-down'} size={18} color={brand.muted} />
           </Pressable>
           {demoMenuOpen ? <View style={styles.demoMenu}>
             {DEMO_USERS.map((user) => <Pressable key={user.username} onPress={() => { setUsername(user.username); setPassword(user.password); setDemoMenuOpen(false); }} style={styles.demoOption}>
@@ -438,69 +457,59 @@ function MobileApp() {
           </View> : null}
 
           <Text style={styles.label}>Usuario</Text>
-          <View style={styles.inputRow}>
-            <TextInput autoCapitalize="none" autoComplete="username" onChangeText={setUsername} placeholder="Ingresa tu usuario" placeholderTextColor="#7F8792" returnKeyType="next" style={styles.input} value={username} />
-            <Text style={styles.fieldIcon}>♙</Text>
+          <View style={[styles.inputRow, styles.loginField]}>
+            <TextInput accessibilityLabel="Usuario" autoCapitalize="none" autoComplete="username" onChangeText={setUsername} placeholder="Ingresa tu usuario" placeholderTextColor="#7F8792" returnKeyType="next" style={[styles.input, styles.loginInput]} value={username} />
+            <Feather name="user" size={18} color={brand.muted} accessible={false} />
           </View>
 
           <Text style={styles.label}>Contraseña</Text>
-          <View style={styles.inputRow}>
-            <TextInput autoComplete="current-password" onChangeText={setPassword} onFocus={() => setTimeout(() => loginScrollRef.current?.scrollToEnd({ animated: true }), 250)} onSubmitEditing={() => void signIn()} placeholder="Ingresa tu contraseña" placeholderTextColor="#7F8792" returnKeyType="done" secureTextEntry={!showPassword} style={styles.input} value={password} />
+          <View style={[styles.inputRow, styles.loginField]}>
+            <TextInput accessibilityLabel="Contraseña" autoComplete="current-password" onChangeText={setPassword} onFocus={() => setTimeout(() => loginScrollRef.current?.scrollToEnd({ animated: true }), 250)} onSubmitEditing={() => void signIn()} placeholder="Ingresa tu contraseña" placeholderTextColor="#7F8792" returnKeyType="done" secureTextEntry={!showPassword} style={[styles.input, styles.loginInput]} value={password} />
             <Pressable accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} hitSlop={10} onPress={() => setShowPassword((visible) => !visible)} style={styles.fieldIconButton}>
-              <Text style={styles.fieldIcon}>{showPassword ? '◉' : '◎'}</Text>
+              <Feather name={showPassword ? 'eye-off' : 'eye'} size={18} color={brand.muted} />
             </Pressable>
           </View>
 
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: rememberSession }} onPress={() => setRememberSession((remember) => !remember)} style={styles.rememberRow}>
-            <View style={[styles.checkbox, rememberSession && styles.checkboxChecked]}>{rememberSession ? <Text style={styles.checkmark}>✓</Text> : null}</View>
+          <Pressable accessibilityRole="checkbox" accessibilityLabel="Mantener sesión iniciada" accessibilityState={{ checked: rememberSession }} aria-checked={rememberSession} onPress={() => setRememberSession((remember) => !remember)} style={styles.rememberRow}>
+            <View style={[styles.checkbox, styles.loginCheckbox, rememberSession && styles.checkboxChecked]}>{rememberSession ? <Feather name="check" size={12} color="white" /> : null}</View>
             <Text style={styles.rememberText}>Mantener sesión iniciada</Text>
           </Pressable>
 
-          <Pressable disabled={loading} style={[styles.primary, styles.loginButton, loading && styles.disabled]} onPress={() => void signIn()}><Text style={styles.primaryText}>{loading ? 'Conectando…' : 'Iniciar sesión'}</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={loading ? 'Conectando…' : 'Iniciar sesión'} accessibilityState={{ disabled: loading, busy: loading }} disabled={loading} style={[styles.primary, styles.loginButton, loading && styles.disabled]} onPress={() => void signIn()}><Text style={styles.primaryText}>{loading ? 'Conectando…' : 'Iniciar sesión'}</Text><Feather name="arrow-right" size={18} color={brand.lime} accessible={false} /></Pressable>
           <Pressable onPress={() => Alert.alert('Recuperar contraseña', 'Solicita al administrador de CBTA que restablezca tu contraseña.')} style={styles.forgotButton}>
             <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
           </Pressable>
           {authMessage ? <View style={styles.authMessage}><Text style={styles.authMessageText}>{authMessage}</Text></View> : null}
         </View>
+        <View style={styles.loginFooter}><View style={styles.loginFooterDot} /><Text style={styles.loginFooterText}>Hospitales · Ventas · Logística</Text></View>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
-  </SafeAreaView>;
+  <ProfileModal visible={profileOpen} mobileUser={mobileUser} historyRoutes={historyRoutes} onClose={() => setProfileOpen(false)} onLogout={() => { setProfileOpen(false); void signOut(); }} /></SafeAreaView>;
 
   if (screen === 'routes') {
     const activeRoute = routes.find((item) => item.status === 'in_route') ?? null;
     const acceptedRoutes = routes.filter((item) => item.status !== 'in_route');
 
     return <SafeAreaView style={styles.courierHomeSafe}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <View style={styles.courierHeader}>
-        <View style={styles.courierToolbar}>
-          <Pressable accessibilityLabel="Abrir menú" style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>☰</Text></Pressable>
-          <View style={styles.courierToolbarActions}>
-            <Pressable accessibilityLabel="Notificaciones" onPress={() => void openNotifications()} style={styles.courierToolbarButton}><Feather name="bell" size={21} color="#FFFFFF" />{notifications.some((item) => !item.read_at) ? <View style={styles.notificationDot} /> : null}</Pressable>
-            <Pressable accessibilityLabel="Perfil" onPress={() => setScreen('profile')} style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>♙</Text></Pressable>
-          </View>
-        </View>
-        <Text style={styles.courierGreeting}>Buenos días,</Text>
+        <CourierToolbar />
+        <Text style={styles.courierEyebrow}>OPERACION / MENSAJERO</Text><Text style={styles.courierGreeting}>Buenos días,</Text>
         <Text style={styles.courierName}>{mobileUser?.name || 'Juan Aviles'}</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.courierHomeContent} refreshControl={<RefreshControl refreshing={loading} onRefresh={() => token && loadApp(token)} />}>
-        <View style={styles.activeRouteCard}>
-          <View style={styles.packageIconCircle}><Text style={styles.packageIcon}>◇</Text></View>
-          <Text style={styles.activeRouteTitle}>{activeRoute ? 'Tu ruta está en curso' : acceptedRoutes.length === 1 ? 'Tienes una ruta tomada' : acceptedRoutes.length > 1 ? `Tienes ${acceptedRoutes.length} rutas tomadas` : 'No tienes rutas tomadas'}</Text>
-          <Text style={styles.activeRouteSubtitle}>{activeRoute ? `${activeRoute.code} · ${activeRoute.name}` : acceptedRoutes.length ? 'Abre una de tus rutas para revisar las entregas e iniciar el recorrido.' : 'Selecciona o escanea una ruta para comenzar.'}</Text>
+        <View style={styles.activeRouteCard}><View style={styles.operationBadge}><View style={styles.operationDot}/><Text style={styles.operationBadgeText}>{activeRoute ? 'EN RECORRIDO' : acceptedRoutes.length ? 'LISTO PARA SALIR' : 'TU SIGUIENTE RUTA'}</Text></View>
+          <View style={styles.packageIconCircle}><Feather name="map-pin" size={48} color="#252834" /></View>
+          <Text style={styles.activeRouteTitle}>{activeRoute ? 'Tu ruta está en curso' : acceptedRoutes.length === 1 ? 'Tienes una ruta tomada' : acceptedRoutes.length > 1 ? `Tienes ${acceptedRoutes.length} rutas tomadas` : 'Sin ruta asignada'}</Text>
+          <Text style={styles.activeRouteSubtitle}>{activeRoute ? `${activeRoute.code} · ${activeRoute.name}` : acceptedRoutes.length ? 'Abre una de tus rutas para revisar las entregas e iniciar el recorrido.' : 'Selecciona una ruta para comenzar.'}</Text>
 
           {activeRoute ? <Pressable style={styles.homePrimaryButton} onPress={() => { setRouteId(activeRoute.id); setScreen('route'); }}>
             <Text style={styles.homePrimaryButtonText}>Continuar ruta</Text>
           </Pressable> : <>
-            <Pressable style={styles.homePrimaryButton} onPress={() => { setScannerTab('scan'); setScannedRoute(null); setScreen('scanner'); }}>
-              <Text style={styles.homeButtonIcon}>⌗</Text><Text style={styles.homePrimaryButtonText}>Escanear QR de ruta</Text>
-            </Pressable>
-            <Pressable style={styles.homeOutlineButton} onPress={openSelectableRoutes}>
-              <Text style={styles.homeOutlineIcon}>☷</Text><Text style={styles.homeOutlineButtonText}>Seleccionar ruta</Text>
-            </Pressable>
-            <Pressable style={styles.homeOutlineButton} onPress={openRouteCatalog}>
-              <Text style={styles.homeOutlineIcon}>♧</Text><Text style={styles.homeOutlineButtonText}>Ver catálogo de rutas</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Escanear QR" style={styles.homePrimaryButton} onPress={openQrScanner}>
+              <Feather name="maximize" size={23} color={brand.lime} style={{marginRight:14}} /><Text style={styles.homePrimaryButtonText}>Escanear QR</Text>
             </Pressable>
           </>}
         </View>
@@ -516,37 +525,53 @@ function MobileApp() {
       </ScrollView>
 
       <View style={styles.courierBottomNav}>
-        <Pressable style={styles.courierNavItem}><Text style={[styles.courierNavIcon, styles.courierNavActive]}>⌂</Text><Text style={[styles.courierNavLabel, styles.courierNavActive]}>Inicio</Text></Pressable>
-        <Pressable style={styles.courierNavItem} onPress={openSelectableRoutes}><Text style={styles.courierNavIcon}>⌘</Text><Text style={styles.courierNavLabel}>Rutas</Text></Pressable>
-        <Pressable style={styles.courierNavItem} onPress={() => setScreen('history')}><Text style={styles.courierNavIcon}>◴</Text><Text style={styles.courierNavLabel}>Historial</Text></Pressable>
+        <Pressable style={styles.courierNavItem}><MenuIcon name="home" active /><Text style={[styles.courierNavLabel, styles.courierNavActive]}>Inicio</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('routeMenu')}><MenuIcon name="grid" /><Text style={styles.courierNavLabel}>Rutas</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('history')}><MenuIcon name="clock" /><Text style={styles.courierNavLabel}>Historial</Text></Pressable>
       </View>
-      <NotificationsModal visible={notificationsOpen} tab={notificationTab} notifications={notifications} onTab={setNotificationTab} onClose={() => setNotificationsOpen(false)} onReadAll={() => void readAllNotifications()} />
-    </SafeAreaView>;
+
+    <NotificationsModal visible={notificationsOpen} tab={notificationTab} notifications={notifications} onTab={setNotificationTab} onClose={() => setNotificationsOpen(false)} onReadAll={() => void readAllNotifications()} /><ProfileModal visible={profileOpen} mobileUser={mobileUser} historyRoutes={historyRoutes} onClose={() => setProfileOpen(false)} onLogout={() => { setProfileOpen(false); void signOut(); }} /></SafeAreaView>;
   }
+
+  if (screen === 'routeMenu') return <SafeAreaView style={styles.catalogSafe}>
+    <StatusBar style="dark" /><CourierToolbar />
+    <View style={styles.scannerTitleRow}><Text style={styles.scannerTitle}>Rutas</Text></View>
+    <ScrollView contentContainerStyle={styles.catalogContent}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Escanear QR" style={[styles.homePrimaryButton, {marginBottom:18}]} onPress={openQrScanner}>
+              <Feather name="maximize" size={23} color={brand.lime} style={{marginRight:14}} /><Text style={styles.homePrimaryButtonText}>Escanear QR</Text>
+            </Pressable>
+            <Pressable style={styles.homeOutlineButton} onPress={openSelectableRoutes}>
+              <Text style={styles.homeOutlineButtonText}>Seleccionar ruta</Text><Feather name="chevron-right" size={25} color="#303541" />
+            </Pressable>
+            <Pressable style={styles.homeOutlineButton} onPress={openRouteCatalog}>
+              <Text style={styles.homeOutlineButtonText}>Catálogo de rutas</Text><Feather name="chevron-right" size={25} color="#303541" />
+            </Pressable>
+    </ScrollView>
+      <View style={styles.courierBottomNav}>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('routes')}><MenuIcon name="home" /><Text style={styles.courierNavLabel}>Inicio</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('routeMenu')}><MenuIcon name="grid" active /><Text style={[styles.courierNavLabel, styles.courierNavActive]}>Rutas</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('history')}><MenuIcon name="clock" /><Text style={styles.courierNavLabel}>Historial</Text></Pressable>
+      </View>
+
+    <NotificationsModal visible={notificationsOpen} tab={notificationTab} notifications={notifications} onTab={setNotificationTab} onClose={() => setNotificationsOpen(false)} onReadAll={() => void readAllNotifications()} /><ProfileModal visible={profileOpen} mobileUser={mobileUser} historyRoutes={historyRoutes} onClose={() => setProfileOpen(false)} onLogout={() => { setProfileOpen(false); void signOut(); }} /></SafeAreaView>;
 
   if (screen === 'catalog') {
     const catalogRoutes = [...publishedRoutes, ...routes.filter((assigned) => !publishedRoutes.some((published) => published.id === assigned.id))]
       .filter((item) => `${item.code} ${item.name}`.toLowerCase().includes(routeSearch.trim().toLowerCase()));
 
     return <SafeAreaView style={styles.catalogSafe}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <View style={styles.scannerHeader}>
-        <View style={styles.courierToolbar}>
-          <Pressable accessibilityLabel="Abrir menú" style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>☰</Text></Pressable>
-          <View style={styles.courierToolbarActions}>
-            <Pressable accessibilityLabel="Notificaciones" style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>♟</Text><View style={styles.notificationDot} /></Pressable>
-            <Pressable accessibilityLabel="Perfil" onPress={() => setScreen('profile')} style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>♙</Text></Pressable>
-          </View>
-        </View>
+        <CourierToolbar />
         <View style={styles.scannerTitleRow}>
-          <BackButton onPress={() => setScreen('routes')} />
+          <BackButton dark onPress={() => setScreen('routeMenu')} />
           <Text style={styles.scannerTitle}>Rutas programadas de hoy</Text><View style={styles.scannerBack} />
         </View>
       </View>
 
       <View style={styles.catalogSearchRow}>
         <TextInput autoCapitalize="none" onChangeText={setRouteSearch} placeholder="Buscar ruta programada..." placeholderTextColor="#8A918D" style={styles.catalogSearchInput} value={routeSearch} />
-        <Text style={styles.catalogSearchIcon}>⌕</Text>
+        <Feather name="search" size={22} color="#606775" style={{marginHorizontal:14}} />
       </View>
 
       <ScrollView contentContainerStyle={styles.catalogContent} refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refreshSelectableRoutes()} />}>
@@ -560,7 +585,7 @@ function MobileApp() {
             </View>
             <View style={styles.scannedRouteMeta}>
               <Text style={[styles.routeMetaItem, !available && styles.catalogMuted]}>⌖  {item.stops_count} hospitales</Text><Text style={[styles.routeMetaItem, !available && styles.catalogMuted]}>▣  {item.stops_count} entregas</Text>
-              <Text style={[styles.routeMetaItem, !available && styles.catalogMuted]}>◷  Salida: {item.schedule_start || '—'}</Text><Text style={[styles.routeMetaItem, !available && styles.catalogMuted]}>◇  Ruta programada</Text>
+              <Text style={[styles.routeMetaItem, !available && styles.catalogMuted]}><Feather name="clock" size={18} />  {item.schedule_start || '—'}</Text><Text style={[styles.routeMetaItem, !available && styles.catalogMuted]}>◇  Ruta programada</Text>
             </View>
             {!available && assignedToCurrentUser ? <Text style={styles.routeTakenBy}>♙  Tomada por {mobileUser?.name || 'este mensajero'}</Text> : null}
             <Pressable disabled={!available || loading} onPress={() => void acceptPublishedRoute(item)} style={[styles.catalogSelectButton, !available && styles.catalogSelectDisabled]}><Text style={[styles.catalogSelectText, !available && styles.catalogSelectTextDisabled]}>{available ? (loading ? 'Seleccionando…' : 'Seleccionar') : 'Tomada'}</Text></Pressable>
@@ -570,33 +595,27 @@ function MobileApp() {
       </ScrollView>
 
       <View style={styles.courierBottomNav}>
-        <Pressable style={styles.courierNavItem} onPress={() => setScreen('routes')}><Text style={styles.courierNavIcon}>⌂</Text><Text style={styles.courierNavLabel}>Inicio</Text></Pressable>
-        <Pressable style={styles.courierNavItem}><Text style={[styles.courierNavIcon, styles.courierNavActive]}>⌘</Text><Text style={[styles.courierNavLabel, styles.courierNavActive]}>Rutas</Text></Pressable>
-        <Pressable style={styles.courierNavItem} onPress={() => setScreen('history')}><Text style={styles.courierNavIcon}>◴</Text><Text style={styles.courierNavLabel}>Historial</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('routes')}><MenuIcon name="home" /><Text style={styles.courierNavLabel}>Inicio</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('routeMenu')}><MenuIcon name="grid" active /><Text style={[styles.courierNavLabel, styles.courierNavActive]}>Rutas</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('history')}><MenuIcon name="clock" /><Text style={styles.courierNavLabel}>Historial</Text></Pressable>
       </View>
-    </SafeAreaView>;
+    <NotificationsModal visible={notificationsOpen} tab={notificationTab} notifications={notifications} onTab={setNotificationTab} onClose={() => setNotificationsOpen(false)} onReadAll={() => void readAllNotifications()} /><ProfileModal visible={profileOpen} mobileUser={mobileUser} historyRoutes={historyRoutes} onClose={() => setProfileOpen(false)} onLogout={() => { setProfileOpen(false); void signOut(); }} /></SafeAreaView>;
   }
 
   if (screen === 'routeCatalog') {
     const filteredCatalog = catalogRoutes.filter((item) => `${item.code} ${item.name}`.toLowerCase().includes(routeSearch.trim().toLowerCase()));
 
     return <SafeAreaView style={styles.catalogSafe}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <View style={styles.scannerHeader}>
-        <View style={styles.courierToolbar}>
-          <Pressable accessibilityLabel="Abrir menú" style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>☰</Text></Pressable>
-          <View style={styles.courierToolbarActions}>
-            <Pressable accessibilityLabel="Notificaciones" style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>♟</Text><View style={styles.notificationDot} /></Pressable>
-            <Pressable accessibilityLabel="Perfil" onPress={() => setScreen('profile')} style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>♙</Text></Pressable>
-          </View>
-        </View>
+        <CourierToolbar />
         <View style={styles.scannerTitleRow}>
-          <BackButton onPress={() => setScreen('routes')} />
+          <BackButton dark onPress={() => setScreen('routeMenu')} />
           <Text style={styles.scannerTitle}>Catálogo de rutas</Text><View style={styles.scannerBack} />
         </View>
       </View>
 
-      <View style={styles.catalogSearchRow}><TextInput autoCapitalize="none" onChangeText={setRouteSearch} placeholder="Buscar ruta..." placeholderTextColor="#8A918D" style={styles.catalogSearchInput} value={routeSearch} /><Text style={styles.catalogSearchIcon}>⌕</Text></View>
+      <View style={styles.catalogSearchRow}><TextInput autoCapitalize="none" onChangeText={setRouteSearch} placeholder="Buscar ruta..." placeholderTextColor="#8A918D" style={styles.catalogSearchInput} value={routeSearch} /><Feather name="search" size={22} color="#606775" style={{marginHorizontal:14}} /></View>
 
       <ScrollView contentContainerStyle={styles.catalogContent} refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refreshRouteCatalog()} />}>
         {filteredCatalog.map((item) => {
@@ -604,10 +623,10 @@ function MobileApp() {
           const expanded = expandedCatalogRouteId === item.id;
           return <Pressable key={item.id} onPress={() => setExpandedCatalogRouteId(expanded ? null : item.id)} style={styles.routeCatalogCard}>
             <View style={styles.scannedRouteHeading}>
-              <View style={styles.catalogRouteHeadingCopy}><Text style={styles.scannedRouteCode}>{item.code}</Text><Text style={styles.scannedRouteName}>{item.name}</Text></View>
-              <Text style={active ? styles.availableBadge : styles.inactiveBadge}>{active ? 'Activa' : 'Inactiva'}</Text><Text style={styles.catalogChevron}>{expanded ? '⌃' : '⌄'}</Text>
+              <View style={styles.catalogRouteHeadingCopy}><Text style={styles.scannedRouteCode}>{item.name}</Text><Text style={styles.scannedRouteName}>{item.code}</Text></View>
+              <Text style={active ? styles.availableBadge : styles.inactiveBadge}>{active ? 'Activa' : 'Inactiva'}</Text><Feather name={expanded ? "chevron-up" : "chevron-down"} size={22} color="#555D6B" />
             </View>
-            <View style={styles.scannedRouteMeta}><Text style={styles.routeMetaItem}>⌖  {item.hospitals_count} hospitales</Text><Text style={styles.routeMetaItem}>▣  {item.deliveries_count} entregas</Text><Text style={styles.routeMetaItem}>◷  Salida: {item.schedule_start || '—'}</Text><Text style={styles.routeMetaItem}>◇  {item.schedule_end ? `Hasta ${item.schedule_end}` : 'Horario abierto'}</Text></View>
+            <View style={styles.scannedRouteMeta}><Text style={styles.routeMetaItem}><Feather name="home" size={19} />  {item.hospitals_count} hospitales</Text><Text style={styles.routeMetaItem}><Feather name="package" size={19} />  {item.deliveries_count} entregas</Text><Text style={styles.routeMetaItem}><Feather name="clock" size={18} />  {item.schedule_start || '—'}</Text><Text style={styles.routeMetaItem}>{item.schedule_end ? `– ${item.schedule_end}` : 'Horario abierto'}</Text></View>
             {expanded ? <View style={styles.catalogExpanded}><Text style={styles.catalogExpandedText}>Estado: {active ? 'Ruta activa' : 'Ruta inactiva'}</Text><Text style={styles.catalogExpandedText}>Asignación: {item.is_taken ? 'Actualmente tomada' : 'Sin mensajero asignado'}</Text></View> : null}
           </Pressable>;
         })}
@@ -615,11 +634,11 @@ function MobileApp() {
       </ScrollView>
 
       <View style={styles.courierBottomNav}>
-        <Pressable style={styles.courierNavItem} onPress={() => setScreen('routes')}><Text style={styles.courierNavIcon}>⌂</Text><Text style={styles.courierNavLabel}>Inicio</Text></Pressable>
-        <Pressable style={styles.courierNavItem}><Text style={[styles.courierNavIcon, styles.courierNavActive]}>⌘</Text><Text style={[styles.courierNavLabel, styles.courierNavActive]}>Rutas</Text></Pressable>
-        <Pressable style={styles.courierNavItem} onPress={() => setScreen('history')}><Text style={styles.courierNavIcon}>◴</Text><Text style={styles.courierNavLabel}>Historial</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('routes')}><MenuIcon name="home" /><Text style={styles.courierNavLabel}>Inicio</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('routeMenu')}><MenuIcon name="grid" active /><Text style={[styles.courierNavLabel, styles.courierNavActive]}>Rutas</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('history')}><MenuIcon name="clock" /><Text style={styles.courierNavLabel}>Historial</Text></Pressable>
       </View>
-    </SafeAreaView>;
+    <NotificationsModal visible={notificationsOpen} tab={notificationTab} notifications={notifications} onTab={setNotificationTab} onClose={() => setNotificationsOpen(false)} onReadAll={() => void readAllNotifications()} /><ProfileModal visible={profileOpen} mobileUser={mobileUser} historyRoutes={historyRoutes} onClose={() => setProfileOpen(false)} onLogout={() => { setProfileOpen(false); void signOut(); }} /></SafeAreaView>;
   }
 
   if (screen === 'scanner') {
@@ -627,40 +646,36 @@ function MobileApp() {
     const candidateRoute = scannedRoute ?? manualRoutes[0] ?? null;
 
     return <SafeAreaView style={styles.scannerSafe}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <View style={styles.scannerHeader}>
-        <View style={styles.courierToolbar}>
-          <Pressable accessibilityLabel="Abrir menú" style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>☰</Text></Pressable>
-          <View style={styles.courierToolbarActions}>
-            <Pressable accessibilityLabel="Notificaciones" style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>♟</Text><View style={styles.notificationDot} /></Pressable>
-            <Pressable accessibilityLabel="Perfil" onPress={() => setScreen('profile')} style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>♙</Text></Pressable>
-          </View>
-        </View>
+        <CourierToolbar />
         <View style={styles.scannerTitleRow}>
-          <BackButton onPress={() => setScreen('routes')} />
-          <Text style={styles.scannerTitle}>Escanear QR de ruta</Text><View style={styles.scannerBack} />
+          <BackButton dark onPress={() => setScreen('routeMenu')} />
+          <Text style={styles.scannerTitle}>Seleccionar ruta</Text><View style={styles.scannerBack} />
         </View>
       </View>
 
       <View style={styles.scannerTabs}>
         <Pressable onPress={() => setScannerTab('scan')} style={[styles.scannerTab, scannerTab === 'scan' && styles.scannerTabActive]}><Text style={[styles.scannerTabText, scannerTab === 'scan' && styles.scannerTabTextActive]}>Escanear QR</Text></Pressable>
-        <Pressable onPress={() => setScannerTab('manual')} style={[styles.scannerTab, scannerTab === 'manual' && styles.scannerTabActive]}><Text style={[styles.scannerTabText, scannerTab === 'manual' && styles.scannerTabTextActive]}>Seleccionar manualmente</Text></Pressable>
+        <Pressable onPress={() => setScannerTab('manual')} style={[styles.scannerTab, scannerTab === 'manual' && styles.scannerTabActive]}><Text style={[styles.scannerTabText, scannerTab === 'manual' && styles.scannerTabTextActive]}>Manualmente</Text></Pressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.scannerContent}>
         {scannerTab === 'scan' ? <View style={styles.scannerPanel}>
-          <Text style={styles.scannerInstruction}>Escanea el código QR de la ruta</Text>
+
           <View style={styles.cameraFrame}>
             {cameraPermission?.granted ? <CameraView active={screen === 'scanner' && scannerTab === 'scan' && !scannedRoute} barcodeScannerSettings={{ barcodeTypes: ['qr'] }} facing="back" onBarcodeScanned={scannedRoute ? undefined : handleQrScanned} style={styles.cameraPreview} /> : <Pressable onPress={() => void requestCameraPermission()} style={styles.cameraPermission}>
-              <Text style={styles.qrPlaceholder}>▦</Text><Text style={styles.cameraPermissionText}>{cameraPermission ? 'Permitir acceso a la cámara' : 'Preparando cámara…'}</Text>
+              <Feather name="camera" size={66} color="#858995" />
             </Pressable>}
             <View pointerEvents="none" style={styles.scanCornerTopLeft} /><View pointerEvents="none" style={styles.scanCornerTopRight} />
             <View pointerEvents="none" style={styles.scanCornerBottomLeft} /><View pointerEvents="none" style={styles.scanCornerBottomRight} />
           </View>
+          {!cameraPermission?.granted && <><Text style={styles.cameraAccessTitle}>Permite el acceso a la cámara</Text><Pressable accessibilityRole="button" onPress={() => void requestCameraPermission()} style={styles.cameraAccessButton}><Text style={styles.homePrimaryButtonText}>Permitir cámara</Text></Pressable></>}
+          <Text style={styles.cameraPermissionText}>Coloca el QR dentro del recuadro.</Text>
           {scannedRoute ? <Pressable onPress={() => setScannedRoute(null)}><Text style={styles.scanAgain}>Escanear otro código</Text></Pressable> : null}
         </View> : <View style={styles.manualPanel}>
-          <Text style={styles.scannerInstruction}>Selecciona una ruta disponible</Text>
-          {manualRoutes.length ? manualRoutes.map((item) => <Pressable key={item.id} onPress={() => setScannedRoute(item)} style={[styles.manualRoute, scannedRoute?.id === item.id && styles.manualRouteSelected]}><Text style={styles.manualRouteCode}>{item.code}</Text><Text style={styles.manualRouteName}>{item.name}</Text></Pressable>) : <Text style={styles.noRoutesText}>No hay rutas disponibles por el momento.</Text>}
+          {manualRoutes.length > 0 && <Text style={styles.scannerInstruction}>Selecciona una ruta disponible</Text>}
+          {manualRoutes.length ? manualRoutes.map((item) => <Pressable key={item.id} onPress={() => setScannedRoute(item)} style={[styles.manualRoute, scannedRoute?.id === item.id && styles.manualRouteSelected]}><Text style={styles.manualRouteCode}>{item.code}</Text><Text style={styles.manualRouteName}>{item.name}</Text></Pressable>) : <View style={styles.manualEmpty}><Feather name="map" size={63} color="#252834" /><Text style={styles.emptyHeading}>No hay rutas disponibles</Text><Text style={styles.emptyCopy}>Vuelve a consultar más tarde.</Text><Pressable accessibilityRole="button" style={styles.refreshPill} onPress={() => void refreshSelectableRoutes()}><Feather name="refresh-cw" size={26} color="#136559" /><Text style={styles.courierRefreshText}>Actualizar</Text></Pressable></View>}
         </View>}
 
         {candidateRoute ? <View style={styles.scannedRouteCard}>
@@ -671,11 +686,11 @@ function MobileApp() {
       </ScrollView>
 
       <View style={styles.courierBottomNav}>
-        <Pressable style={styles.courierNavItem} onPress={() => setScreen('routes')}><Text style={styles.courierNavIcon}>⌂</Text><Text style={styles.courierNavLabel}>Inicio</Text></Pressable>
-        <Pressable style={styles.courierNavItem}><Text style={[styles.courierNavIcon, styles.courierNavActive]}>⌘</Text><Text style={[styles.courierNavLabel, styles.courierNavActive]}>Rutas</Text></Pressable>
-        <Pressable style={styles.courierNavItem} onPress={() => setScreen('history')}><Text style={styles.courierNavIcon}>◴</Text><Text style={styles.courierNavLabel}>Historial</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('routes')}><MenuIcon name="home" /><Text style={styles.courierNavLabel}>Inicio</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('routeMenu')}><MenuIcon name="grid" active /><Text style={[styles.courierNavLabel, styles.courierNavActive]}>Rutas</Text></Pressable>
+        <Pressable style={styles.courierNavItem} onPress={() => setScreen('history')}><MenuIcon name="clock" /><Text style={styles.courierNavLabel}>Historial</Text></Pressable>
       </View>
-    </SafeAreaView>;
+    <NotificationsModal visible={notificationsOpen} tab={notificationTab} notifications={notifications} onTab={setNotificationTab} onClose={() => setNotificationsOpen(false)} onReadAll={() => void readAllNotifications()} /><ProfileModal visible={profileOpen} mobileUser={mobileUser} historyRoutes={historyRoutes} onClose={() => setProfileOpen(false)} onLogout={() => { setProfileOpen(false); void signOut(); }} /></SafeAreaView>;
   }
 
   if (screen === 'history') {
@@ -686,13 +701,10 @@ function MobileApp() {
     const hospitalPercent = total ? Math.round(completed / total * 100) : 0;
 
     return <SafeAreaView style={styles.historySafe}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <View style={styles.scannerHeader}>
-        <View style={styles.courierToolbar}>
-          <Pressable accessibilityLabel="Abrir menú" style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>☰</Text></Pressable>
-          <View style={styles.courierToolbarActions}><Pressable accessibilityLabel="Notificaciones" style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>♟</Text><View style={styles.notificationDot} /></Pressable><Pressable accessibilityLabel="Perfil" onPress={() => setScreen('profile')} style={styles.courierToolbarButton}><Text style={styles.courierToolbarIcon}>♙</Text></Pressable></View>
-        </View>
-        <View style={styles.scannerTitleRow}><BackButton onPress={() => setScreen('routes')} /><Text style={styles.scannerTitle}>Resumen de ruta</Text><View style={styles.scannerBack} /></View>
+        <CourierToolbar />
+        <View style={styles.scannerTitleRow}><Text style={styles.historyPageTitle}>Historial</Text></View>
       </View>
 
       <ScrollView contentContainerStyle={styles.historyContent} refreshControl={<RefreshControl refreshing={loading} onRefresh={() => token && loadApp(token)} />}>
@@ -709,60 +721,29 @@ function MobileApp() {
           <View style={styles.historyCard}><Text style={styles.historySectionTitle}>Hospitales</Text>{summaryRoute.stops.slice(0, 4).map((item) => <View key={item.schedule_id} style={styles.hospitalHistoryRow}><Text style={styles.hospitalHistoryCheck}>{item.status === 'delivered' ? '✓' : '○'}</Text><Text style={styles.hospitalHistoryName}>{item.hospital}</Text><Text style={item.status === 'delivered' ? styles.hospitalCompleted : styles.hospitalPending}>{item.status === 'delivered' ? 'Completado' : 'Pendiente'}</Text></View>)}{summaryRoute.stops.length > 4 ? <Text style={styles.moreHospitals}>y {summaryRoute.stops.length - 4} más...</Text> : null}</View>
 
           {pendingStops.length ? <View style={styles.historyCard}><Text style={styles.historySectionTitle}>Pendientes</Text>{pendingStops.slice(0, 2).map((item) => <View key={item.schedule_id} style={styles.pendingDelivery}><Text style={styles.pendingDeliveryTitle}>Entrega #{item.schedule_id}</Text><Text style={styles.pendingDeliveryText}>{item.hospital} · Entrega pendiente</Text></View>)}<View style={styles.pendingWarning}><Text style={styles.pendingWarningText}>Esta ruta contiene entregas pendientes o parciales.</Text></View><Pressable onPress={() => { setRouteId(summaryRoute.id); setScreen('route'); }} style={styles.reviewPendingButton}><Text style={styles.reviewPendingText}>Revisar pendientes</Text></Pressable><Pressable onPress={() => Alert.alert('Finalizar con incidencias', 'La finalización con incidencias requerirá confirmación y motivo en el siguiente paso.')} style={styles.finishIncidentButton}><Text style={styles.finishIncidentText}>Finalizar ruta con incidencias</Text></Pressable></View> : null}
-        </> : <View style={styles.catalogEmpty}><Text style={styles.catalogEmptyTitle}>Aún no hay historial</Text><Text style={styles.catalogEmptyText}>Cuando tengas una ruta asignada, su resumen aparecerá aquí.</Text></View>}
+        </> : <View style={styles.historyEmpty}><Feather name="rotate-ccw" size={76} color="#20232C" /><Text style={styles.emptyHeading}>Aún no hay historial</Text><Text style={styles.emptyCopy}>El resumen de tus rutas{`\n`}aparecerá aquí.</Text><Pressable accessibilityRole="button" style={styles.historyRoutesLink} onPress={() => setScreen('routeMenu')}><Text style={styles.courierRefreshText}>Ir a rutas</Text><Feather name="chevron-right" size={24} color="#136559" /></Pressable></View>}
       </ScrollView>
 
-      <View style={styles.courierBottomNav}><Pressable style={styles.courierNavItem} onPress={() => setScreen('routes')}><Text style={styles.courierNavIcon}>⌂</Text><Text style={styles.courierNavLabel}>Inicio</Text></Pressable><Pressable style={styles.courierNavItem} onPress={() => setScreen('catalog')}><Text style={styles.courierNavIcon}>⌘</Text><Text style={styles.courierNavLabel}>Rutas</Text></Pressable><Pressable style={styles.courierNavItem}><Text style={[styles.courierNavIcon, styles.courierNavActive]}>◴</Text><Text style={[styles.courierNavLabel, styles.courierNavActive]}>Historial</Text></Pressable></View>
-    </SafeAreaView>;
+      <View style={styles.courierBottomNav}><Pressable style={styles.courierNavItem} onPress={() => setScreen('routes')}><MenuIcon name="home" /><Text style={styles.courierNavLabel}>Inicio</Text></Pressable><Pressable style={styles.courierNavItem} onPress={() => setScreen('routeMenu')}><MenuIcon name="grid" /><Text style={styles.courierNavLabel}>Rutas</Text></Pressable><Pressable style={styles.courierNavItem}><MenuIcon name="clock" active /><Text style={[styles.courierNavLabel, styles.courierNavActive]}>Historial</Text></Pressable></View>
+    <NotificationsModal visible={notificationsOpen} tab={notificationTab} notifications={notifications} onTab={setNotificationTab} onClose={() => setNotificationsOpen(false)} onReadAll={() => void readAllNotifications()} /><ProfileModal visible={profileOpen} mobileUser={mobileUser} historyRoutes={historyRoutes} onClose={() => setProfileOpen(false)} onLogout={() => { setProfileOpen(false); void signOut(); }} /></SafeAreaView>;
   }
 
   if (screen === 'sales' && token) return <SalesScreen token={token} name={mobileUser?.name ?? ''} onLogout={async () => { await removeStoredToken(); setToken(null); setMobileUser(null); setScreen('login'); }} />;
 
   if (screen === 'hospital' && token && mobileUser) return <HospitalScreen token={token} user={mobileUser} onLogout={signOut} />;
 
-  if (screen === 'profile') {
-    const completedRoutes = historyRoutes.filter((item) => item.status === 'completed').length;
-    const completedDeliveries = historyRoutes.reduce((sum, item) => sum + item.completed_stops_count, 0);
-    const totalDeliveries = historyRoutes.reduce((sum, item) => sum + item.stops_count, 0);
-    const completionRate = totalDeliveries ? Math.round(completedDeliveries / totalDeliveries * 100) : 0;
-    const profile = mobileUser?.profile;
-
-    return <SafeAreaView style={styles.profileSafe}>
-      <StatusBar style="light" />
-      <View style={styles.profileHeader}>
-        <View style={styles.courierToolbar}><Pressable accessibilityLabel="Abrir menú" style={styles.courierToolbarButton}><Feather name="menu" size={22} color="#FFFFFF" /></Pressable><View style={styles.courierToolbarActions}><Pressable accessibilityLabel="Notificaciones" style={styles.courierToolbarButton}><Feather name="bell" size={21} color="#FFFFFF" /><View style={styles.notificationDot} /></Pressable><Pressable accessibilityLabel="Perfil" style={styles.courierToolbarButton}><Feather name="user" size={22} color="#FFFFFF" /></Pressable></View></View>
-        <Text style={styles.profilePageTitle}>Mi perfil</Text>
-      </View>
-      <ScrollView contentContainerStyle={styles.profileContent}>
-        <View style={styles.profileMainCard}>
-          <View style={styles.profileIdentity}><View style={styles.profileAvatar}><Feather name="user" size={55} color="#217E47" /><View style={styles.profileCameraBadge}><Feather name="camera" size={14} color="#FFFFFF" /></View></View><View style={styles.profileIdentityCopy}><Text style={styles.profileFullName}>{mobileUser?.name || 'Usuario Prodifem'}</Text><Text style={styles.profilePosition}>{profile?.position || 'Mensajero'}</Text><Text style={styles.profileContact}>{profile?.email || 'Correo no registrado'}</Text><Text style={styles.profileContact}>{profile?.phone || 'Teléfono no registrado'}</Text></View></View>
-          <View style={styles.profileDivider} />
-          <View style={styles.profileInfoGrid}><View style={styles.profileInfoItem}><View style={styles.profileInfoIcon}><Feather name="home" size={21} color="#008C3A" /></View><Text style={styles.profileInfoLabel}>Central asignada</Text><Text style={styles.profileInfoValue}>{profile?.department || 'Sin asignar'}</Text></View><View style={styles.profileInfoDivider} /><View style={styles.profileInfoItem}><View style={styles.profileInfoIcon}><Feather name="calendar" size={21} color="#008C3A" /></View><Text style={styles.profileInfoLabel}>Fecha de ingreso</Text><Text style={styles.profileInfoValue}>{profile?.hire_date ? new Date(`${profile.hire_date}T00:00:00`).toLocaleDateString('es-MX') : 'No registrada'}</Text></View></View>
-        </View>
-
-        <Text style={styles.profileSectionLabel}>ACCIONES RÁPIDAS</Text><View style={styles.quickActions}><ProfileQuickAction icon="headphones" label={'Contacto de\nsoporte'} onPress={() => Alert.alert('Contacto de soporte', 'Solicita ayuda al administrador de CBTA.')} /><ProfileQuickAction icon="book-open" label="Manual de uso" onPress={() => Alert.alert('Manual de uso', 'El manual estará disponible próximamente.')} /><ProfileQuickAction icon="video" label="Tutoriales" onPress={() => Alert.alert('Tutoriales', 'Los tutoriales estarán disponibles próximamente.')} /><ProfileQuickAction icon="message-square" label={'Enviar\nsugerencia'} onPress={() => Alert.alert('Enviar sugerencia', 'El canal de sugerencias estará disponible próximamente.')} /></View>
-
-        <Text style={styles.profileSectionLabel}>MI CUENTA</Text><View style={styles.accountCard}><Pressable onPress={() => Alert.alert('Información personal', `${mobileUser?.name || ''}\n${profile?.email || 'Correo no registrado'}\n${profile?.phone || 'Teléfono no registrado'}`)} style={styles.accountRow}><View style={styles.accountIcon}><Feather name="user" size={21} color="#008C3A" /></View><Text style={styles.accountLabel}>Información personal</Text><Feather name="chevron-right" size={22} color="#18231C" /></Pressable><View style={styles.accountDivider} /><Pressable onPress={() => Alert.alert('Acerca de la app', 'Prodifem Rutas · versión 1.0.1')} style={styles.accountRow}><View style={styles.accountIcon}><Feather name="info" size={21} color="#008C3A" /></View><Text style={styles.accountLabel}>Acerca de la app</Text><Feather name="chevron-right" size={22} color="#18231C" /></Pressable></View>
-
-        <Text style={styles.profileSectionLabel}>MIS ESTADÍSTICAS</Text><View style={styles.profileStats}><ProfileStat icon="calendar" value={`${completedRoutes}`} label={'Rutas\ncompletadas'} /><ProfileStat icon="package" value={`${completedDeliveries}`} label={'Entregas\nrealizadas'} /><ProfileStat icon="check" value={`${completionRate}%`} label={'Entregas\ncompletas'} /><ProfileStat icon="clock" value="—" label={'Tiempo en\nruta'} /></View>
-        <Pressable style={styles.profileLogout} onPress={() => void signOut()}><Feather name="log-out" size={20} color="#F0353F" /><Text style={styles.profileLogoutText}>Cerrar sesión</Text></Pressable>
-      </ScrollView>
-      <View style={styles.courierBottomNav}><Pressable style={styles.courierNavItem} onPress={() => setScreen('routes')}><Feather name="home" size={20} color="#718079" /><Text style={styles.courierNavLabel}>Inicio</Text></Pressable><Pressable style={styles.courierNavItem} onPress={() => setScreen('catalog')}><Feather name="grid" size={20} color="#718079" /><Text style={styles.courierNavLabel}>Rutas</Text></Pressable><Pressable style={styles.courierNavItem} onPress={() => setScreen('history')}><Feather name="clock" size={20} color="#718079" /><Text style={styles.courierNavLabel}>Historial</Text></Pressable></View>
-    </SafeAreaView>;
-  }
-
-  if (screen === 'delivery' && route && stop) return <SafeAreaView style={styles.safe}><StatusBar style="light" /><Header title="Confirmar entrega" back="route" /><ScrollView contentContainerStyle={styles.content}>
+  if (screen === 'delivery' && route && stop) return <SafeAreaView style={styles.safe}><StatusBar style="dark" /><Header title="Confirmar entrega" back="route" /><ScrollView contentContainerStyle={styles.content}>
     <View style={styles.deliveryHero}><Text style={styles.deliveryId}>PROGRAMACIÓN #{stop.schedule_id}</Text><Text style={styles.deliveryHospital}>{stop.hospital}</Text><Text style={styles.deliveryAddress}>{stop.address || 'Dirección no registrada'}</Text></View>
     <View style={styles.card}><Detail label="Ruta" value={`${route.code} · ${route.name}`} /><Detail label="Estado" value="Pendiente de confirmar" /><Detail label="Evidencia" value="Hora y ubicación GPS" /></View>
     <View style={styles.warning}><Text style={styles.warningTitle}>Confirmación manual</Text><Text style={styles.warningText}>Se registrará hora y ubicación. Foto y firma se agregarán en el siguiente módulo.</Text></View>
     <Pressable disabled={loading} style={[styles.primary, loading && styles.disabled]} onPress={deliver}><Text style={styles.primaryText}>{loading ? 'Guardando…' : 'Confirmar entrega'}</Text></Pressable>
-  </ScrollView></SafeAreaView>;
+  </ScrollView><NotificationsModal visible={notificationsOpen} tab={notificationTab} notifications={notifications} onTab={setNotificationTab} onClose={() => setNotificationsOpen(false)} onReadAll={() => void readAllNotifications()} /><ProfileModal visible={profileOpen} mobileUser={mobileUser} historyRoutes={historyRoutes} onClose={() => setProfileOpen(false)} onLogout={() => { setProfileOpen(false); void signOut(); }} /></SafeAreaView>;
 
-  if (!route) return <SafeAreaView style={styles.safe}><StatusBar style="light" /><Header title="Mis rutas" /><View style={styles.empty}><Text style={styles.emptyTitle}>La ruta ya no está disponible</Text><Pressable style={styles.primary} onPress={() => setScreen('routes')}><Text style={styles.primaryText}>Volver a mis rutas</Text></Pressable></View></SafeAreaView>;
+  if (!route) return <SafeAreaView style={styles.safe}><StatusBar style="dark" /><Header title="Mis rutas" /><View style={styles.empty}><Text style={styles.emptyTitle}>La ruta ya no está disponible</Text><Pressable style={styles.primary} onPress={() => setScreen('routes')}><Text style={styles.primaryText}>Volver a mis rutas</Text></Pressable></View><NotificationsModal visible={notificationsOpen} tab={notificationTab} notifications={notifications} onTab={setNotificationTab} onClose={() => setNotificationsOpen(false)} onReadAll={() => void readAllNotifications()} /><ProfileModal visible={profileOpen} mobileUser={mobileUser} historyRoutes={historyRoutes} onClose={() => setProfileOpen(false)} onLogout={() => { setProfileOpen(false); void signOut(); }} /></SafeAreaView>;
   const done = route.completed_stops_count;
   const percent = route.stops_count ? Math.round(done / route.stops_count * 100) : 0;
   const active = route.status === 'in_route';
-  return <SafeAreaView style={styles.safe}><StatusBar style="light" /><Header title={route.code} back="routes" /><ScrollView contentContainerStyle={styles.content}>
+  return <SafeAreaView style={styles.safe}><StatusBar style="dark" /><Header title={route.code} back="routes" /><ScrollView contentContainerStyle={styles.content}>
     <View style={styles.card}><Text style={styles.eyebrow}>PROGRESO DE RUTA</Text><Text style={styles.routeName}>{done} de {route.stops_count} hospitales completados</Text><Text style={styles.percent}>{percent}%</Text><View style={styles.track}><View style={[styles.fill, { width: `${percent}%` }]} /></View></View>
     {!active ? <View style={styles.card}><Text style={styles.routeName}>Todo listo para iniciar</Text><Text style={styles.detail}>Confirma el inicio para registrar el seguimiento de tu ruta.</Text><Pressable disabled={loading} style={[styles.primary, loading && styles.disabled]} onPress={beginRoute}><Text style={styles.primaryText}>{loading ? 'Iniciando…' : 'Iniciar ruta'}</Text></Pressable></View> : <View style={styles.tracking}><View style={styles.trackingCopy}><View style={styles.dot} /><Text style={styles.trackingText}>{locationMessage}</Text></View><Pressable disabled={loading} onPress={() => token && syncCurrentLocation(token, route.id)} style={styles.locationRefresh}><Text style={styles.locationRefreshText}>Actualizar ubicación</Text></Pressable></View>}
     {!active ? <Pressable disabled={loading} style={styles.releaseButton} onPress={() => void releaseAcceptedRoute()}><Text style={styles.releaseButtonText}>Liberar ruta</Text></Pressable> : null}
@@ -770,7 +751,7 @@ function MobileApp() {
     {route.stops.map((item, index) => <Pressable key={item.schedule_id} disabled={!active || item.status === 'delivered'} onPress={() => { setStopId(item.schedule_id); setScreen('delivery'); }} style={[styles.stop, (!active || item.status === 'delivered') && styles.stopDisabled]}>
       <View style={[styles.number, item.status === 'delivered' && styles.numberDone]}><Text style={styles.numberText}>{item.status === 'delivered' ? '✓' : index + 1}</Text></View><View style={styles.stopCopy}><Text style={styles.stopHospital}>{item.hospital}</Text><Text style={styles.stopAddress}>{item.address || 'Dirección no registrada'}</Text><Text style={styles.stopMeta}>Programación #{item.schedule_id}</Text></View><Text style={[styles.stopStatus, item.status === 'delivered' && styles.done]}>{item.status === 'delivered' ? 'Entregada' : 'Pendiente'}</Text>
     </Pressable>)}
-  </ScrollView><BottomNav active="routes" home="routes" onNavigate={setScreen} /></SafeAreaView>;
+  </ScrollView><BottomNav active="routes" home="routes" onNavigate={target => target === 'profile' ? setProfileOpen(true) : setScreen(target)} /><NotificationsModal visible={notificationsOpen} tab={notificationTab} notifications={notifications} onTab={setNotificationTab} onClose={() => setNotificationsOpen(false)} onReadAll={() => void readAllNotifications()} /><ProfileModal visible={profileOpen} mobileUser={mobileUser} historyRoutes={historyRoutes} onClose={() => setProfileOpen(false)} onLogout={() => { setProfileOpen(false); void signOut(); }} /></SafeAreaView>;
 }
 
 export default function App() {
@@ -786,6 +767,37 @@ function notificationAppearance(kind: MobileNotification['kind']): { icon: keyof
   if (kind === 'delivery_completed') return { icon: 'check', color: '#009447', background: '#E8F7EF' };
   return { icon: 'info', color: '#8048E8', background: '#F2EAFE' };
 }
+function initials(name?: string) { return (name || 'Usuario').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
+
+function ProfileModal({ visible, mobileUser, historyRoutes, onClose, onLogout }: { visible: boolean; mobileUser: MobileUser | null; historyRoutes: MobileRoute[]; onClose: () => void; onLogout: () => void }) {
+    const completedRoutes = historyRoutes.filter((item) => item.status === 'completed').length;
+    const completedDeliveries = historyRoutes.reduce((sum, item) => sum + item.completed_stops_count, 0);
+    const totalDeliveries = historyRoutes.reduce((sum, item) => sum + item.stops_count, 0);
+    const completionRate = totalDeliveries ? Math.round(completedDeliveries / totalDeliveries * 100) : 0;
+    const profile = mobileUser?.profile;
+
+  return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <View style={styles.notificationsOverlay}><Pressable accessibilityLabel="Cerrar perfil" style={styles.notificationsBackdrop} onPress={onClose} />
+      <SafeAreaView style={[styles.notificationsSheet, {height: '98%'}]} edges={['bottom']}>
+        <View style={styles.notificationsHandle} />
+        <View style={styles.notificationsTitleRow}><Text style={styles.notificationsTitle}>Mi perfil</Text><Pressable accessibilityRole="button" accessibilityLabel="Cerrar perfil" onPress={onClose} style={styles.notificationsClose}><Feather name="x" size={27} color="#27332C" /></Pressable></View>
+      <ScrollView contentContainerStyle={styles.profileContent}>
+        <View style={styles.profileMainCard}>
+          <View style={styles.profileIdentity}><View style={styles.profileAvatar}><Text style={styles.profileInitials}>{initials(mobileUser?.name)}</Text><View style={styles.profileCameraBadge}><Feather name="camera" size={14} color="#FFFFFF" /></View></View><View style={styles.profileIdentityCopy}><Text style={styles.profileFullName}>{mobileUser?.name || 'Usuario Prodifem'}</Text><Text style={styles.profilePosition}>{profile?.position || 'Mensajero'}</Text></View></View><View style={styles.profileDetails}>{([['Correo',profile?.email || 'No registrado'],['Teléfono',profile?.phone || 'No registrado'],['Central',profile?.department || 'Sin asignar'],['Ingreso',profile?.hire_date ? new Date(`${profile.hire_date}T00:00:00`).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'}) : 'No registrada']] as const).map(([label,value])=><View key={label} style={styles.profileDetailRow}><Text style={styles.profileDetailLabel}>{label}</Text><Text style={styles.profileDetailValue}>{value}</Text></View>)}</View>
+        </View>
+
+        <Text style={styles.profileSectionLabel}>Ayuda</Text><View style={styles.quickActions}><ProfileQuickAction icon="headphones" label="Soporte" onPress={() => Alert.alert('Contacto de soporte', 'Solicita ayuda al administrador de CBTA.')} /><ProfileQuickAction icon="book-open" label="Manual" onPress={() => Alert.alert('Manual de uso', 'El manual estará disponible próximamente.')} /><ProfileQuickAction icon="video" label="Tutoriales" onPress={() => Alert.alert('Tutoriales', 'Los tutoriales estarán disponibles próximamente.')} /><ProfileQuickAction icon="message-square" label="Sugerencias" onPress={() => Alert.alert('Enviar sugerencia', 'El canal de sugerencias estará disponible próximamente.')} /></View>
+
+        <View style={styles.accountCard}><Pressable onPress={() => Alert.alert('Información personal', `${mobileUser?.name || ''}\n${profile?.email || 'Correo no registrado'}\n${profile?.phone || 'Teléfono no registrado'}`)} style={styles.accountRow}><View style={styles.accountIcon}><Feather name="user" size={21} color="#136559" /></View><Text style={styles.accountLabel}>Información personal</Text><Feather name="chevron-right" size={22} color="#18231C" /></Pressable><View style={styles.accountDivider} /><Pressable onPress={() => Alert.alert('Acerca de la app', 'Prodifem Rutas · versión 1.0.1')} style={styles.accountRow}><View style={styles.accountIcon}><Feather name="info" size={21} color="#136559" /></View><Text style={styles.accountLabel}>Acerca de la app</Text><Feather name="chevron-right" size={22} color="#18231C" /></Pressable></View>
+
+        <Text style={styles.profileSectionLabel}>Este mes</Text><View style={styles.profileStats}><ProfileStat icon="calendar" value={`${completedRoutes}`} label="Rutas completadas" /><ProfileStat icon="package" value={`${completedDeliveries}`} label="Entregas realizadas" /><ProfileStat icon="check" value={`${completionRate}%`} label="Entregas completas" /><ProfileStat icon="clock" value="—" label="Tiempo en ruta" /></View>
+        <Pressable style={styles.profileLogout} onPress={onLogout}><Feather name="log-out" size={20} color="#F0353F" /><Text style={styles.profileLogoutText}>Cerrar sesión</Text></Pressable>
+      </ScrollView>
+      </SafeAreaView>
+    </View>
+  </Modal>;
+}
+
 function NotificationsModal({ visible, tab, notifications, onTab, onClose, onReadAll }: { visible: boolean; tab: 'all' | 'unread'; notifications: MobileNotification[]; onTab: (tab: 'all' | 'unread') => void; onClose: () => void; onReadAll: () => void }) {
   const unreadCount = notifications.filter((item) => !item.read_at).length;
   const items = tab === 'unread' ? notifications.filter((item) => !item.read_at) : notifications;
@@ -801,354 +813,393 @@ function NotificationsModal({ visible, tab, notifications, onTab, onClose, onRea
     </View>
   </Modal>;
 }
-function ProfileQuickAction({ icon, label, onPress }: { icon: keyof typeof Feather.glyphMap; label: string; onPress: () => void }) { return <Pressable onPress={onPress} style={styles.quickAction}><Feather name={icon} size={22} color="#008C3A" style={styles.quickActionIcon} /><Text style={styles.quickActionLabel}>{label}</Text></Pressable>; }
-function ProfileStat({ icon, value, label }: { icon: keyof typeof Feather.glyphMap; value: string; label: string }) { return <View style={styles.profileStat}><View style={styles.profileStatIcon}><Feather name={icon} size={18} color="#008C3A" /></View><Text style={styles.profileStatValue}>{value}</Text><Text style={styles.profileStatLabel}>{label}</Text><Text style={styles.profileStatPeriod}>Este mes</Text></View>; }
+function ProfileQuickAction({ icon, label, onPress }: { icon: keyof typeof Feather.glyphMap; label: string; onPress: () => void }) { return <Pressable onPress={onPress} style={styles.quickAction}><Feather name={icon} size={22} color="#136559" style={styles.quickActionIcon} /><Text style={styles.quickActionLabel}>{label}</Text></Pressable>; }
+function ProfileStat({ icon, value, label }: { icon: keyof typeof Feather.glyphMap; value: string; label: string }) { return <View style={styles.profileStat}><View style={styles.profileStatIcon}><Feather name={icon} size={18} color="#136559" /></View><Text style={styles.profileStatValue}>{value}</Text><Text style={styles.profileStatLabel}>{label}</Text><Text style={styles.profileStatPeriod}>Este mes</Text></View>; }
 function BottomNav({ active, home, onNavigate }: { active: 'routes' | 'hospital' | 'profile'; home: 'routes' | 'hospital'; onNavigate: (screen: Screen) => void }) {
   return <View style={styles.bottomNav}>
-    <Pressable style={styles.navItem} onPress={() => onNavigate(home)}><Text style={[styles.navIcon, active === home && styles.navActive]}>⌂</Text><Text style={[styles.navLabel, active === home && styles.navActive]}>Inicio</Text></Pressable>
-    <Pressable style={styles.navItem} onPress={() => onNavigate(home)}><Text style={[styles.navIcon, active === home && styles.navActive]}>▤</Text><Text style={[styles.navLabel, active === home && styles.navActive]}>{home === 'hospital' ? 'Solicitudes' : 'Rutas'}</Text></Pressable>
-    <Pressable style={styles.navItem} onPress={() => onNavigate('profile')}><Text style={[styles.navIcon, active === 'profile' && styles.navActive]}>◉</Text><Text style={[styles.navLabel, active === 'profile' && styles.navActive]}>Perfil</Text></Pressable>
+    <Pressable style={styles.navItem} onPress={() => onNavigate(home)}><MenuIcon name="home" active={active === home} /><Text style={[styles.navLabel, active === home && styles.navActive]}>Inicio</Text></Pressable>
+    <Pressable style={styles.navItem} onPress={() => onNavigate(home)}><MenuIcon name={home === 'hospital' ? 'file-text' : 'grid'} active={active === home} /><Text style={[styles.navLabel, active === home && styles.navActive]}>{home === 'hospital' ? 'Solicitudes' : 'Rutas'}</Text></Pressable>
+    <Pressable style={styles.navItem} onPress={() => onNavigate('profile')}><MenuIcon name="user" active={active === 'profile'} /><Text style={[styles.navLabel, active === 'profile' && styles.navActive]}>Perfil</Text></Pressable>
   </View>;
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F7FAF8' },
+const styles = brandStyles({
+  loginComposition: {width:'100%',maxWidth:440,alignSelf:'center'},
+  loginBrandHeader: {alignItems:'center',paddingTop:4,paddingBottom:24},
+  loginBrandAccent: {flexDirection:'row',width:44,height:3,borderRadius:2,overflow:'hidden',marginTop:20},
+  loginAccentBlue: {flex:2,backgroundColor:'#0B4375'},
+  loginAccentGreen: {flex:1,backgroundColor:'#75AD3B'},
+  loginHeadingBlock: {marginBottom:24},
+  loginHeadline: {fontSize:30,fontWeight:'600',letterSpacing:-0.8,color:brand.ink},
+  loginIntro: {fontSize:14,lineHeight:21,color:brand.muted,marginTop:6},
+  loginSelect: {height:48,minHeight:48,borderRadius:14,borderWidth:1,borderColor:'#E6EAE2',backgroundColor:'#F7F8F5',paddingHorizontal:13,paddingVertical:0,gap:8},
+  loginSelectText: {fontSize:13,flex:1},
+  loginField: {height:50,borderRadius:14,borderWidth:1,borderColor:'#E6EAE2',backgroundColor:'#F7F8F5',paddingHorizontal:13},
+  loginInput: {fontSize:14,paddingHorizontal:0},
+  loginCheckbox: {borderRadius:5,borderWidth:1.5,marginLeft:0,marginRight:9},
+  loginFooter: {flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,paddingTop:20,paddingBottom:4},
+  loginFooterDot: {width:4,height:4,borderRadius:2,backgroundColor:'#75AD3B'},
+  loginFooterText: {fontSize:10,color:'#748077',letterSpacing:0.2},
+  courierEyebrow: {fontSize:10,fontWeight:'600',letterSpacing:1.8,color:brand.teal,marginHorizontal:24,marginTop:24},
+  operationBadge: {flexDirection:'row',alignItems:'center',alignSelf:'flex-start',gap:7,backgroundColor:'#F1F5E9',paddingHorizontal:10,paddingVertical:7,borderRadius:14},
+  operationDot: {height:5,width:5,borderRadius:3,backgroundColor:brand.teal},
+  operationBadgeText: {fontSize:9,letterSpacing:1,color:brand.teal,fontWeight:'600'},
+
+  promesaWordmark: {color:'#252935',fontSize:19,fontWeight:'800',flex:1,marginLeft:18, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  initialAvatar: {height:32,width:32,borderRadius:18,backgroundColor:'#E8EAEE',alignItems:'center',justifyContent:'center'},
+  initialText: {color:'#222732',fontSize:12,fontWeight:'600', fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  cameraAccessTitle: {color:'#222631',fontSize:18,textAlign:'center',marginBottom:22, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  cameraAccessButton: {alignItems:'center',backgroundColor:brand.ink,borderRadius:18,height:50,justifyContent:'center',width:'100%'},
+  manualEmpty: {flex:1,alignItems:'center',justifyContent:'center',paddingBottom:35,minHeight:340},
+  emptyHeading: {color:brand.ink,fontSize:26,fontWeight:'600',letterSpacing:-0.8,textAlign:'center',marginTop:28},
+  emptyCopy: {color:brand.muted,fontSize:16,lineHeight:24,textAlign:'center',marginTop:12},
+  refreshPill: {backgroundColor:'#F0F1F3',borderRadius:28,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:18,height:50,width:'84%',marginTop:30},
+  courierRefreshText: {color:'#136559',fontSize:18,fontWeight:'700', fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  historyEmpty: {flex:1,alignItems:'center',justifyContent:'center',paddingBottom:65,minHeight:390},
+  historyPageTitle: {fontSize:34,color:brand.ink,fontWeight:'600',letterSpacing:-1.1,flex:1},
+  historyRoutesLink: {flexDirection:'row',alignItems:'center',gap:8,marginTop:34,padding:10},
+  profileInitials: {color:'#242A35',fontSize:36,fontWeight:'700', fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileDetails: {marginTop:22,gap:11,paddingBottom:20,borderBottomColor:'#E5E7EB',borderBottomWidth:1},
+  profileDetailRow: {flexDirection:'row'},
+  profileDetailLabel: {width:115,color:'#666D7B',fontSize:14, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileDetailValue: {flex:1,color:'#242A35',fontSize:14, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+
+  safe: {flex:1,backgroundColor:brand.paper},
   loginKeyboard: { flex: 1 },
-  loginScroll: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 88, paddingBottom: 36, backgroundColor: '#FFFFFF' },
-  loginForm: { width: '100%', maxWidth: 420, alignSelf: 'center' },
+  loginScroll: {flexGrow:1,justifyContent:'center',padding:20,paddingTop:24,paddingBottom:24},
+  loginForm: {width:'100%',backgroundColor:'white',borderRadius:28,borderWidth:1,borderColor:'#E7EBE3',padding:24},
   hero: { alignItems: 'center', marginBottom: 28 },
-  logo: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#008C3A', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  logoText: { color: '#fff', fontSize: 42, fontWeight: '800' },
-  appName: { color: '#006B2D', fontSize: 25, fontWeight: '800', letterSpacing: 1.2 },
-  muted: { color: '#66768A', fontSize: 14, marginTop: 6 },
+  logo: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#136559', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  logoText: { color: '#fff', fontSize: 42, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  appName: { color: '#006B2D', fontSize: 25, fontWeight: '800', letterSpacing: 1.2 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  muted: { color: '#66768A', fontSize: 14, marginTop: 6 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   card: { backgroundColor: '#fff', borderRadius: 18, padding: 18, borderWidth: 1, borderColor: '#D7E6DB', marginBottom: 16 },
-  loginTitle: { color: '#143B24', fontSize: 23, fontWeight: '700', marginBottom: 1 },
-  label: { color: '#245238', fontWeight: '600', fontSize: 13, marginBottom: 7, marginTop: 15 },
+  loginTitle: { color: '#143B24', fontSize: 23, fontWeight: '700', marginBottom: 1 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  label: {color:brand.muted,fontSize:11,fontWeight:'600',marginBottom:7,marginTop:16},
   firstLabel: { marginTop: 0 },
-  select: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: '#C8D5CC', borderRadius: 8, borderWidth: 1, flexDirection: 'row', height: 48, justifyContent: 'space-between', paddingHorizontal: 13 },
-  selectText: { color: '#29312C', fontSize: 16 },
-  selectIcon: { color: '#7B847E', fontSize: 24, lineHeight: 25 },
+  select: {backgroundColor:'white',borderRadius:16,flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:16,minHeight:54},
+  selectText: { color: '#29312C', fontSize: 16 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  selectIcon: { color: '#7B847E', fontSize: 24, lineHeight: 25 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   demoMenu: { backgroundColor: '#FFFFFF', borderColor: '#D4DED7', borderRadius: 8, borderWidth: 1, marginTop: 5, overflow: 'hidden' },
   demoOption: { paddingHorizontal: 13, paddingVertical: 10 },
-  demoOptionText: { color: '#1D2A22', fontSize: 14, fontWeight: '600' },
-  demoUsername: { color: '#718078', fontSize: 11, marginTop: 2 },
-  inputRow: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: '#C8D5CC', borderRadius: 8, borderWidth: 1, flexDirection: 'row', height: 48 },
-  input: { color: '#18251D', flex: 1, fontSize: 16, height: '100%', paddingHorizontal: 13, paddingVertical: 0 },
+  demoOptionText: { color: '#1D2A22', fontSize: 14, fontWeight: '600' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  demoUsername: { color: '#718078', fontSize: 11, marginTop: 2 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  inputRow: {backgroundColor:'white',borderRadius:16,flexDirection:'row',alignItems:'center',paddingHorizontal:15,height:54,flexShrink:0},
+  input: { color: '#18251D', flex: 1, fontSize: 16, height: '100%', paddingHorizontal: 13, paddingVertical: 0 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   fieldIconButton: { alignItems: 'center', height: '100%', justifyContent: 'center', paddingHorizontal: 12 },
-  fieldIcon: { color: '#7B847E', fontSize: 22 },
-  rememberRow: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', marginTop: 16 },
+  fieldIcon: { color: '#7B847E', fontSize: 22 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  rememberRow: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', marginTop: 5, minHeight: 40 },
   checkbox: { alignItems: 'center', borderColor: '#7C827E', borderWidth: 2, height: 18, justifyContent: 'center', marginHorizontal: 4, marginRight: 11, width: 18 },
-  checkboxChecked: { backgroundColor: '#008C3A', borderColor: '#008C3A' },
-  checkmark: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', lineHeight: 14 },
-  rememberText: { color: '#313A34', fontSize: 13 },
-  primary: { backgroundColor: '#008C3A', height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
+  checkboxChecked: { backgroundColor: '#136559', borderColor: '#136559' },
+  checkmark: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', lineHeight: 14 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  rememberText: { color: '#4B6065', fontSize: 12 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  primary: {alignItems:'center',justifyContent:'center',backgroundColor:brand.ink,borderRadius:18,padding:16},
   disabled: { opacity: 0.55 },
-  primaryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  loginButton: { borderRadius: 8, height: 46, marginTop: 16 },
-  forgotButton: { alignSelf: 'center', marginTop: 8, padding: 5 },
-  forgotText: { color: '#008C3A', fontSize: 13, fontWeight: '700' },
+  primaryText: { color: '#fff', fontWeight: '700', fontSize: 15 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  loginButton: { borderRadius: 16, height: 52, paddingVertical: 0, marginTop: 10, flexDirection:'row',gap:12 },
+  forgotButton: { alignSelf: 'center', marginTop: 6, padding: 10, minHeight:40,justifyContent:'center' },
+  forgotText: { color: '#136559', fontSize: 12, fontWeight: '500' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   authMessage: { backgroundColor: '#FFF3F3', borderColor: '#F1B9B9', borderRadius: 10, borderWidth: 1, marginTop: 12, padding: 11 },
-  authMessageText: { color: '#A22929', fontSize: 12, lineHeight: 18, textAlign: 'center' },
-  note: { color: '#8795A5', fontSize: 10, textAlign: 'center', marginTop: 16 },
-  header: { height: 80, backgroundColor: '#008C3A', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18 },
+  authMessageText: { color: '#A22929', fontSize: 12, lineHeight: 18, textAlign: 'center' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  note: { color: '#8795A5', fontSize: 10, textAlign: 'center', marginTop: 16 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  header: { height: 80, backgroundColor: '#136559', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18 },
   brand: { width: 39, height: 39, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginRight: 11 },
-  brandText: { color: '#008C3A', fontWeight: '800', fontSize: 24 },
-  headerTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  headerSubtitle: { color: '#D7F1E0', fontSize: 12, marginTop: 2 },
+  brandText: { color: '#136559', fontWeight: '800', fontSize: 24 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  headerTitle: { color: '#fff', fontSize: 18, fontWeight: '700' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  headerSubtitle: { color: '#D7F1E0', fontSize: 12, marginTop: 2 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   back: { width: 39, height: 39, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#007631', marginRight: 11 },
-  backText: { color: '#fff', fontSize: 32, lineHeight: 35, fontWeight: '300' },
+  backText: { color: '#fff', fontSize: 32, lineHeight: 35, fontWeight: '300' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   content: { padding: 20, paddingBottom: 36 },
-  eyebrow: { color: '#438058', fontSize: 11, fontWeight: '700', letterSpacing: 1 },
-  title: { color: '#143B24', fontSize: 25, fontWeight: '800', marginTop: 5 },
-  subtitle: { color: '#66768A', fontSize: 14, marginTop: 5, marginBottom: 20 },
+  eyebrow: { color: '#438058', fontSize: 11, fontWeight: '700', letterSpacing: 1 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  title: { color: '#143B24', fontSize: 25, fontWeight: '800', marginTop: 5 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  subtitle: { color: '#66768A', fontSize: 14, marginTop: 5, marginBottom: 20 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   refreshButton: { backgroundColor: '#E7F5EB', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, marginTop: 3 },
-  refreshText: { color: '#008C3A', fontWeight: '800', fontSize: 12 },
-  routeId: { color: '#008C3A', fontSize: 12, fontWeight: '800', letterSpacing: 0.7 },
-  routeName: { color: '#143B24', fontSize: 18, fontWeight: '700', marginTop: 3 },
+  refreshText: { color: '#136559', fontWeight: '800', fontSize: 12 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  routeId: { color: '#136559', fontSize: 12, fontWeight: '800', letterSpacing: 0.7 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  routeName: { color: '#143B24', fontSize: 18, fontWeight: '700', marginTop: 3 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   pill: { backgroundColor: '#E7F5EB', paddingVertical: 6, paddingHorizontal: 9, borderRadius: 20 },
-  pillText: { color: '#008C3A', fontSize: 10, fontWeight: '800' },
+  pillText: { color: '#136559', fontSize: 10, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   stats: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24, paddingTop: 16, borderTopWidth: 1, borderColor: '#E8EEF5' },
-  statValue: { color: '#143B24', fontSize: 20, fontWeight: '800' },
-  statLabel: { color: '#718096', fontSize: 12, marginTop: 2 },
-  detail: { color: '#627D98', fontSize: 13, marginTop: 18, lineHeight: 19 },
+  statValue: { color: '#143B24', fontSize: 20, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  statLabel: { color: '#718096', fontSize: 12, marginTop: 2 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  detail: { color: '#627D98', fontSize: 13, marginTop: 18, lineHeight: 19 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   empty: { padding: 20, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: '#D7E6DB' },
-  emptyTitle: { color: '#143B24', fontWeight: '700', fontSize: 17, marginBottom: 7 },
-  infoText: { color: '#486581', fontSize: 13, lineHeight: 19 },
-  percent: { color: '#008C3A', fontSize: 25, fontWeight: '800', position: 'absolute', right: 17, top: 22 },
+  emptyTitle: { color: '#143B24', fontWeight: '700', fontSize: 17, marginBottom: 7 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  infoText: { color: '#486581', fontSize: 13, lineHeight: 19 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  percent: { color: '#136559', fontSize: 25, fontWeight: '800', position: 'absolute', right: 17, top: 22 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   track: { height: 8, backgroundColor: '#E6F0E8', borderRadius: 8, marginTop: 16, overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: '#008C3A', borderRadius: 8 },
+  fill: { height: '100%', backgroundColor: '#136559', borderRadius: 8 },
   tracking: { backgroundColor: '#E7F8EF', borderRadius: 13, padding: 14, borderWidth: 1, borderColor: '#BDE8CF', marginBottom: 8 },
   trackingCopy: { flexDirection: 'row', alignItems: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#13A363', marginRight: 9 },
-  trackingText: { color: '#187047', fontWeight: '700', fontSize: 12, flex: 1 },
+  trackingText: { color: '#187047', fontWeight: '700', fontSize: 12, flex: 1 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   locationRefresh: { alignSelf: 'flex-start', marginTop: 10, borderRadius: 8, backgroundColor: '#C9EFD9', paddingHorizontal: 10, paddingVertical: 7 },
-  locationRefreshText: { color: '#126B46', fontSize: 11, fontWeight: '800' },
-  sectionTitle: { color: '#102A43', fontSize: 18, fontWeight: '800', marginTop: 17, marginBottom: 12 },
+  locationRefreshText: { color: '#126B46', fontSize: 11, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  sectionTitle: { color: '#102A43', fontSize: 18, fontWeight: '800', marginTop: 17, marginBottom: 12 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   stop: { backgroundColor: '#fff', borderRadius: 15, padding: 14, marginBottom: 10, flexDirection: 'row', alignItems: 'flex-start', borderWidth: 1, borderColor: '#DDE6F0' },
   stopDisabled: { opacity: 0.6 },
   number: { width: 29, height: 29, borderRadius: 15, backgroundColor: '#E7F5EB', alignItems: 'center', justifyContent: 'center', marginRight: 11 },
   numberDone: { backgroundColor: '#D8F5E5' },
-  numberText: { color: '#008C3A', fontWeight: '800', fontSize: 13 },
+  numberText: { color: '#136559', fontWeight: '800', fontSize: 13 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   stopCopy: { flex: 1, paddingRight: 6 },
-  stopHospital: { color: '#143B24', fontWeight: '700', fontSize: 14 },
-  stopAddress: { color: '#66768A', fontSize: 12, lineHeight: 17, marginTop: 3 },
-  stopMeta: { color: '#52708F', fontSize: 11, marginTop: 7, fontWeight: '600' },
-  stopStatus: { color: '#B7791F', fontSize: 10, fontWeight: '800', marginTop: 3 },
+  stopHospital: { color: '#143B24', fontWeight: '700', fontSize: 14 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  stopAddress: { color: '#66768A', fontSize: 12, lineHeight: 17, marginTop: 3 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  stopMeta: { color: '#52708F', fontSize: 11, marginTop: 7, fontWeight: '600' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  stopStatus: { color: '#B7791F', fontSize: 10, fontWeight: '800', marginTop: 3 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   done: { color: '#15803D' },
-  deliveryHero: { backgroundColor: '#008C3A', borderRadius: 17, padding: 20 },
-  deliveryId: { color: '#D7F1E0', fontWeight: '800', fontSize: 12, letterSpacing: 0.8 },
-  deliveryHospital: { color: '#fff', fontSize: 20, fontWeight: '800', marginTop: 7 },
-  deliveryAddress: { color: '#D7E7F6', fontSize: 13, lineHeight: 19, marginTop: 7 },
+  deliveryHero: { backgroundColor: '#136559', borderRadius: 17, padding: 20 },
+  deliveryId: { color: '#D7F1E0', fontWeight: '800', fontSize: 12, letterSpacing: 0.8 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  deliveryHospital: { color: '#fff', fontSize: 20, fontWeight: '800', marginTop: 7 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  deliveryAddress: { color: '#D7E7F6', fontSize: 13, lineHeight: 19, marginTop: 7 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   detailRow: { paddingVertical: 15, borderBottomWidth: 1, borderColor: '#E8EEF5' },
-  detailLabel: { color: '#718096', fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
-  detailValue: { color: '#143B24', fontSize: 15, marginTop: 4, fontWeight: '600' },
+  detailLabel: { color: '#718096', fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  detailValue: { color: '#143B24', fontSize: 15, marginTop: 4, fontWeight: '600' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   greetingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
-  greeting: { color: '#5C7865', fontSize: 14, fontWeight: '600' },
-  greetingName: { color: '#143B24', fontSize: 24, fontWeight: '800', marginTop: 2 },
+  greeting: { color: '#5C7865', fontSize: 14, fontWeight: '600' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  greetingName: { color: '#143B24', fontSize: 24, fontWeight: '800', marginTop: 2 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   todayCard: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: '#CBE7D3', borderRadius: 20, borderWidth: 1, elevation: 2, marginBottom: 24, padding: 20, shadowColor: '#143B24', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 16 },
   todayIcon: { alignItems: 'center', backgroundColor: '#E4F5EA', borderRadius: 28, height: 56, justifyContent: 'center', marginBottom: 13, width: 56 },
-  todayIconText: { color: '#008C3A', fontSize: 22, fontWeight: '800' },
-  todayTitle: { color: '#143B24', fontSize: 20, fontWeight: '800', textAlign: 'center' },
-  todayCopy: { color: '#28623D', fontSize: 14, fontWeight: '600', marginTop: 8, textAlign: 'center' },
-  todayMeta: { color: '#6F8777', fontSize: 12, marginTop: 5, textAlign: 'center' },
+  todayIconText: { color: '#136559', fontSize: 22, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  todayTitle: { color: '#143B24', fontSize: 20, fontWeight: '800', textAlign: 'center' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  todayCopy: { color: '#28623D', fontSize: 14, fontWeight: '600', marginTop: 8, textAlign: 'center' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  todayMeta: { color: '#6F8777', fontSize: 12, marginTop: 5, textAlign: 'center' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   sectionHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
-  sectionHeading: { color: '#143B24', fontSize: 18, fontWeight: '800', marginTop: 3 },
-  sectionCount: { backgroundColor: '#E4F5EA', borderRadius: 14, color: '#008C3A', fontSize: 12, fontWeight: '800', minWidth: 28, overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 5, textAlign: 'center' },
+  sectionHeading: { color: '#143B24', fontSize: 18, fontWeight: '800', marginTop: 3 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  sectionCount: { backgroundColor: '#E4F5EA', borderRadius: 14, color: '#136559', fontSize: 12, fontWeight: '800', minWidth: 28, overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 5, textAlign: 'center' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   historyHint: { backgroundColor: '#F1F8F3', borderColor: '#D6EBDD', borderRadius: 15, borderWidth: 1, marginTop: 8, padding: 16 },
-  historyHintTitle: { color: '#24613A', fontSize: 15, fontWeight: '800' },
-  historyHintText: { color: '#5D7866', fontSize: 12, lineHeight: 18, marginTop: 5 },
-  courierHomeSafe: { flex: 1, backgroundColor: '#F5FAF7' },
-  courierHeader: { backgroundColor: '#008C3A', borderBottomLeftRadius: 22, borderBottomRightRadius: 22, paddingBottom: 27, paddingHorizontal: 17 },
-  courierToolbar: { alignItems: 'center', flexDirection: 'row', height: 49, justifyContent: 'space-between' },
-  courierToolbarActions: { flexDirection: 'row', gap: 5 },
+  historyHintTitle: { color: '#24613A', fontSize: 15, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  historyHintText: { color: '#5D7866', fontSize: 12, lineHeight: 18, marginTop: 5 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  courierHomeSafe: {flex:1,backgroundColor:brand.paper},
+  courierHeader: {backgroundColor:brand.paper},
+  courierToolbar: {height:66,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:22,backgroundColor:'white'},
+  courierToolbarActions: {flexDirection:'row',alignItems:'center',gap:15},
   courierToolbarButton: { alignItems: 'center', height: 38, justifyContent: 'center', position: 'relative', width: 38 },
-  courierToolbarIcon: { color: '#FFFFFF', fontSize: 23, lineHeight: 26 },
+  courierToolbarIcon: { color: '#FFFFFF', fontSize: 23, lineHeight: 26 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   notificationDot: { backgroundColor: '#E43B3B', borderColor: '#FFFFFF', borderRadius: 4, borderWidth: 1, height: 7, position: 'absolute', right: 7, top: 6, width: 7 },
   notificationsOverlay: { backgroundColor: 'rgba(13, 29, 19, 0.42)', flex: 1, justifyContent: 'flex-end' },
   notificationsBackdrop: { flex: 1 },
-  notificationsSheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 28, borderTopRightRadius: 28, height: '91%', overflow: 'hidden', paddingHorizontal: 18 },
+  notificationsSheet: {backgroundColor:brand.paper,borderTopLeftRadius:30,borderTopRightRadius:30,height:'91%',overflow:'hidden',paddingHorizontal:18},
   notificationsHandle: { alignSelf: 'center', backgroundColor: '#C7CECA', borderRadius: 2, height: 4, marginBottom: 17, marginTop: 14, width: 46 },
   notificationsTitleRow: { alignItems: 'center', flexDirection: 'row', gap: 12, marginBottom: 15 },
-  notificationsTitle: { color: '#101A14', flex: 1, fontSize: 25, fontWeight: '800' },
+  notificationsTitle: { color: '#101A14', flex: 1, fontSize: 25, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   notificationsClose: { alignItems: 'center', height: 38, justifyContent: 'center', width: 38 },
   notificationsTabs: { borderBottomColor: '#D6DDD8', borderBottomWidth: 1, flexDirection: 'row', height: 51 },
   notificationsTab: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 8, justifyContent: 'center' },
   notificationsTabActive: { borderBottomColor: '#009447', borderBottomWidth: 3 },
-  notificationsTabText: { color: '#6D756F', fontSize: 15, fontWeight: '800' },
+  notificationsTabText: { color: '#6D756F', fontSize: 15, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   notificationsTabTextActive: { color: '#008D3D' },
   unreadBadge: { alignItems: 'center', backgroundColor: '#ED3439', borderRadius: 13, height: 25, justifyContent: 'center', minWidth: 25 },
-  unreadBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  unreadBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   notificationsList: { gap: 10, paddingBottom: 14, paddingTop: 15 },
   notificationCard: { alignItems: 'center', borderColor: '#D9E0DC', borderRadius: 9, borderWidth: 1, flexDirection: 'row', minHeight: 86, padding: 12 },
   notificationIconCircle: { alignItems: 'center', borderRadius: 25, height: 50, justifyContent: 'center', marginRight: 12, width: 50 },
   notificationCopy: { flex: 1 },
   notificationCardHeader: { alignItems: 'flex-start', flexDirection: 'row', gap: 7 },
-  notificationCardTitle: { color: '#101A14', flex: 1, fontSize: 14, fontWeight: '800' },
-  notificationTime: { color: '#6E7C73', fontSize: 10, paddingTop: 2 },
-  notificationBody: { color: '#26342C', fontSize: 13, lineHeight: 18, marginTop: 3 },
-  notificationUnreadDot: { backgroundColor: '#008C3A', borderRadius: 5, height: 10, marginLeft: 7, width: 10 },
+  notificationCardTitle: { color: '#101A14', flex: 1, fontSize: 14, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  notificationTime: { color: '#6E7C73', fontSize: 10, paddingTop: 2 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  notificationBody: { color: '#26342C', fontSize: 13, lineHeight: 18, marginTop: 3 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  notificationUnreadDot: { backgroundColor: '#136559', borderRadius: 5, height: 10, marginLeft: 7, width: 10 },
   notificationsEmpty: { alignItems: 'center', gap: 10, paddingTop: 70 },
-  notificationsEmptyText: { color: '#53645A', fontSize: 14, fontWeight: '700' },
+  notificationsEmptyText: { color: '#53645A', fontSize: 14, fontWeight: '700' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   readAllButton: { alignItems: 'center', backgroundColor: '#FFFFFF', borderTopColor: '#DDE3DF', borderTopWidth: 1, flexDirection: 'row', gap: 10, height: 60, justifyContent: 'center' },
-  readAllText: { color: '#008C3A', fontSize: 13, fontWeight: '800' },
-  courierGreeting: { color: '#DDF4E6', fontSize: 14, fontWeight: '600', marginTop: 4 },
-  courierName: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', marginTop: 1 },
-  courierHomeContent: { flexGrow: 1, paddingBottom: 36, paddingHorizontal: 16 },
-  activeRouteCard: { alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 20, elevation: 4, marginTop: -22, paddingBottom: 20, paddingHorizontal: 18, paddingTop: 28, shadowColor: '#173D27', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.12, shadowRadius: 18 },
+  readAllText: { color: '#136559', fontSize: 13, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  courierGreeting: {color:brand.muted,fontSize:15,marginHorizontal:24,marginTop:10},
+  courierName: {color:brand.ink,fontSize:34,fontWeight:'600',letterSpacing:-1.2,marginHorizontal:24,marginBottom:22},
+  courierHomeContent: {paddingHorizontal:20,paddingBottom:24,flexGrow:1},
+  activeRouteCard: {alignItems:'center',padding:22,paddingTop:22,backgroundColor:'white',borderRadius:28,borderWidth:1,borderColor:'#EDF0EA'},
   takenRoutesSection: { marginTop: 20 },
-  takenRoutesTitle: { color: '#101A14', fontSize: 18, fontWeight: '800' },
-  takenRoutesSubtitle: { color: '#647369', fontSize: 12, lineHeight: 17, marginBottom: 12, marginTop: 3 },
+  takenRoutesTitle: { color: '#101A14', fontSize: 18, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  takenRoutesSubtitle: { color: '#647369', fontSize: 12, lineHeight: 17, marginBottom: 12, marginTop: 3 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   takenRouteCard: { backgroundColor: '#FFFFFF', borderColor: '#D4DFD7', borderRadius: 14, borderWidth: 1, marginBottom: 12, padding: 15 },
   takenRouteTop: { alignItems: 'flex-start', flexDirection: 'row', gap: 10 },
   takenRouteCopy: { flex: 1 },
-  takenRouteCode: { color: '#111A15', fontSize: 17, fontWeight: '800' },
-  takenRouteName: { color: '#66756C', fontSize: 12, fontWeight: '700', marginTop: 2 },
+  takenRouteCode: { color: '#111A15', fontSize: 17, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  takenRouteName: { color: '#66756C', fontSize: 12, fontWeight: '700', marginTop: 2 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   takenRouteBadge: { backgroundColor: '#E8F7EF', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
-  takenRouteBadgeText: { color: '#008C3A', fontSize: 10, fontWeight: '800' },
+  takenRouteBadgeText: { color: '#136559', fontSize: 10, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   takenRouteMeta: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 13 },
-  takenRouteMetaText: { color: '#607068', fontSize: 11 },
-  takenRouteButton: { alignItems: 'center', backgroundColor: '#008C3A', borderRadius: 9, flexDirection: 'row', height: 42, justifyContent: 'center', marginTop: 14 },
-  takenRouteButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', marginRight: 5 },
-  packageIconCircle: { alignItems: 'center', backgroundColor: '#E0F2E7', borderRadius: 42, height: 84, justifyContent: 'center', marginBottom: 18, width: 84 },
-  packageIcon: { color: '#008C3A', fontSize: 44, fontWeight: '700', lineHeight: 48 },
-  activeRouteTitle: { color: '#111914', fontSize: 20, fontWeight: '800', textAlign: 'center' },
-  activeRouteSubtitle: { color: '#68786D', fontSize: 14, lineHeight: 20, marginBottom: 18, marginTop: 7, textAlign: 'center' },
-  homePrimaryButton: { alignItems: 'center', backgroundColor: '#008C3A', borderRadius: 8, flexDirection: 'row', height: 47, justifyContent: 'center', marginBottom: 9, width: '100%' },
-  homePrimaryButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  homeButtonIcon: { color: '#FFFFFF', fontSize: 21, marginRight: 10 },
-  homeOutlineButton: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: '#8FCCA7', borderRadius: 8, borderWidth: 1, flexDirection: 'row', height: 47, justifyContent: 'center', marginBottom: 9, width: '100%' },
-  homeOutlineButtonText: { color: '#008C3A', fontSize: 14, fontWeight: '800' },
-  homeOutlineIcon: { color: '#008C3A', fontSize: 20, marginRight: 10 },
-  courierBottomNav: { backgroundColor: '#FFFFFF', borderTopColor: '#D8E4DC', borderTopWidth: 1, flexDirection: 'row', height: 72, justifyContent: 'space-around', paddingTop: 8 },
+  takenRouteMetaText: { color: '#607068', fontSize: 11 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  takenRouteButton: { alignItems: 'center', backgroundColor: '#136559', borderRadius: 9, flexDirection: 'row', height: 42, justifyContent: 'center', marginTop: 14 },
+  takenRouteButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', marginRight: 5 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  packageIconCircle: {alignItems:'center',justifyContent:'center',height:88,width:88,borderRadius:44,backgroundColor:'#EFF3EB',marginTop:26,marginBottom:23},
+  packageIcon: { color: '#136559', fontSize: 44, fontWeight: '700', lineHeight: 48 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  activeRouteTitle: {color:brand.ink,fontSize:25,fontWeight:'600',letterSpacing:-0.7,textAlign:'center'},
+  activeRouteSubtitle: {color:brand.muted,fontSize:14,lineHeight:21,marginTop:9,marginBottom:26,textAlign:'center'},
+  homePrimaryButton: {alignItems:'center',backgroundColor:brand.ink,borderRadius:20,flexDirection:'row',height:54,justifyContent:'center',width:'100%'},
+  homePrimaryButtonText: {color:'white',fontSize:16,fontWeight:'600'},
+  homeButtonIcon: { color: '#FFFFFF', fontSize: 21, marginRight: 10 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  homeOutlineButton: {alignItems:'center',backgroundColor:'white',borderBottomColor:brand.line,borderBottomWidth:1,flexDirection:'row',height:66,justifyContent:'space-between',paddingHorizontal:20,width:'100%'},
+  homeOutlineButtonText: {color:brand.ink,fontSize:17,fontWeight:'500'},
+  homeOutlineIcon: { color: '#136559', fontSize: 20, marginRight: 10 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  courierBottomNav: {backgroundColor:'white',borderWidth:1,borderColor:'#E7EBE4',borderRadius:26,flexDirection:'row',height:70,justifyContent:'space-around',paddingTop:10,marginHorizontal:16,marginBottom:8,marginTop:8},
   courierNavItem: { alignItems: 'center', flex: 1 },
-  courierNavIcon: { color: '#76847B', fontSize: 20, fontWeight: '700', lineHeight: 26 },
-  courierNavLabel: { color: '#59675E', fontSize: 10, fontWeight: '700', marginTop: 1 },
-  courierNavActive: { color: '#008C3A' },
-  scannerSafe: { flex: 1, backgroundColor: '#F5FAF7' },
-  scannerHeader: { backgroundColor: '#008C3A', borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
-  scannerTitleRow: { alignItems: 'center', flexDirection: 'row', height: 55, justifyContent: 'space-between', paddingHorizontal: 15 },
+  courierNavLabel: {color:brand.muted,fontSize:10,fontWeight:'500',marginTop:4},
+  courierNavActive: {color:brand.teal,fontWeight:'700'},
+  scannerSafe: {flex:1,backgroundColor:brand.paper},
+  scannerHeader: {backgroundColor:brand.paper},
+  scannerTitleRow: {alignItems:'center',flexDirection:'row',minHeight:78,paddingHorizontal:20,gap:12},
   scannerBack: { alignItems: 'center', height: 38, justifyContent: 'center', width: 38 },
-  scannerBackText: { color: '#FFFFFF', fontSize: 32, fontWeight: '300', lineHeight: 34 },
-  scannerTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
-  scannerTabs: { backgroundColor: '#FFFFFF', borderBottomColor: '#D9E3DC', borderBottomWidth: 1, flexDirection: 'row', paddingHorizontal: 16 },
-  scannerTab: { alignItems: 'center', borderBottomColor: 'transparent', borderBottomWidth: 3, flex: 1, height: 51, justifyContent: 'center' },
-  scannerTabActive: { borderBottomColor: '#008C3A' },
-  scannerTabText: { color: '#18251D', fontSize: 13, fontWeight: '700' },
-  scannerTabTextActive: { color: '#008C3A' },
-  scannerContent: { flexGrow: 1, padding: 16, paddingBottom: 30 },
-  scannerPanel: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: '#D7E1DA', borderRadius: 9, borderWidth: 1, paddingBottom: 18, paddingHorizontal: 14, paddingTop: 18 },
-  scannerInstruction: { color: '#243129', fontSize: 13, fontWeight: '800', marginBottom: 14, textAlign: 'center' },
-  cameraFrame: { height: 184, overflow: 'hidden', position: 'relative', width: 184 },
+  scannerBackText: { color: '#FFFFFF', fontSize: 32, fontWeight: '300', lineHeight: 34 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  scannerTitle: {color:brand.ink,fontSize:27,fontWeight:'600',letterSpacing:-0.8,flex:1},
+  scannerTabs: {backgroundColor:'#E9EDE5',borderRadius:18,flexDirection:'row',padding:4,marginHorizontal:20,marginBottom:10},
+  scannerTab: {alignItems:'center',flex:1,height:40,justifyContent:'center',borderRadius:24},
+  scannerTabActive: {backgroundColor:'white'},
+  scannerTabText: {color:'#636A78',fontSize:14, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  scannerTabTextActive: {color:brand.ink,fontWeight:'600'},
+  scannerContent: {flexGrow:1,padding:16,paddingBottom:22},
+  scannerPanel: {alignItems:'center',backgroundColor:'white',borderRadius:26,padding:20,paddingTop:28,paddingBottom:24},
+  scannerInstruction: { color: '#243129', fontSize: 13, fontWeight: '800', marginBottom: 14, textAlign: 'center' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  cameraFrame: {height:225,width:245,overflow:'hidden',position:'relative',marginBottom:24},
   cameraPreview: { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 },
-  cameraPermission: { alignItems: 'center', backgroundColor: '#F8FAF8', flex: 1, justifyContent: 'center' },
-  cameraPermissionText: { color: '#526159', fontSize: 11, marginTop: 8, textAlign: 'center' },
-  qrPlaceholder: { color: '#121212', fontSize: 70, fontWeight: '800' },
-  scanCornerTopLeft: { borderLeftColor: '#008C3A', borderLeftWidth: 3, borderTopColor: '#008C3A', borderTopLeftRadius: 9, borderTopWidth: 3, height: 62, left: 0, position: 'absolute', top: 0, width: 62 },
-  scanCornerTopRight: { borderRightColor: '#008C3A', borderRightWidth: 3, borderTopColor: '#008C3A', borderTopRightRadius: 9, borderTopWidth: 3, height: 62, position: 'absolute', right: 0, top: 0, width: 62 },
-  scanCornerBottomLeft: { borderBottomColor: '#008C3A', borderBottomLeftRadius: 9, borderBottomWidth: 3, borderLeftColor: '#008C3A', borderLeftWidth: 3, bottom: 0, height: 62, left: 0, position: 'absolute', width: 62 },
-  scanCornerBottomRight: { borderBottomColor: '#008C3A', borderBottomRightRadius: 9, borderBottomWidth: 3, borderRightColor: '#008C3A', borderRightWidth: 3, bottom: 0, height: 62, position: 'absolute', right: 0, width: 62 },
-  scanAgain: { color: '#008C3A', fontSize: 12, fontWeight: '700', marginTop: 10 },
-  manualPanel: { backgroundColor: '#FFFFFF', borderColor: '#D7E1DA', borderRadius: 9, borderWidth: 1, padding: 14 },
+  cameraPermission: {alignItems:'center',backgroundColor:'#FFFFFF',flex:1,justifyContent:'center'},
+  cameraPermissionText: {color:'#777D8B',fontSize:13,marginTop:12,textAlign:'center', fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  qrPlaceholder: { color: '#121212', fontSize: 70, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  scanCornerTopLeft: { borderLeftColor: '#136559', borderLeftWidth: 3, borderTopColor: '#136559', borderTopLeftRadius: 9, borderTopWidth: 3, height: 62, left: 0, position: 'absolute', top: 0, width: 62 },
+  scanCornerTopRight: { borderRightColor: '#136559', borderRightWidth: 3, borderTopColor: '#136559', borderTopRightRadius: 9, borderTopWidth: 3, height: 62, position: 'absolute', right: 0, top: 0, width: 62 },
+  scanCornerBottomLeft: { borderBottomColor: '#136559', borderBottomLeftRadius: 9, borderBottomWidth: 3, borderLeftColor: '#136559', borderLeftWidth: 3, bottom: 0, height: 62, left: 0, position: 'absolute', width: 62 },
+  scanCornerBottomRight: { borderBottomColor: '#136559', borderBottomRightRadius: 9, borderBottomWidth: 3, borderRightColor: '#136559', borderRightWidth: 3, bottom: 0, height: 62, position: 'absolute', right: 0, width: 62 },
+  scanAgain: { color: '#136559', fontSize: 12, fontWeight: '700', marginTop: 10 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  manualPanel: {backgroundColor:brand.paper,flex:1},
   manualRoute: { borderColor: '#D5E1D8', borderRadius: 8, borderWidth: 1, marginBottom: 9, padding: 12 },
-  manualRouteSelected: { backgroundColor: '#E8F7ED', borderColor: '#008C3A' },
-  manualRouteCode: { color: '#102118', fontSize: 14, fontWeight: '800' },
-  manualRouteName: { color: '#627169', fontSize: 12, marginTop: 3 },
-  noRoutesText: { color: '#6B786F', fontSize: 13, paddingVertical: 20, textAlign: 'center' },
+  manualRouteSelected: { backgroundColor: '#E8F7ED', borderColor: '#136559' },
+  manualRouteCode: { color: '#102118', fontSize: 14, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  manualRouteName: { color: '#627169', fontSize: 12, marginTop: 3 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  noRoutesText: { color: '#6B786F', fontSize: 13, paddingVertical: 20, textAlign: 'center' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   scannedRouteCard: { backgroundColor: '#FFFFFF', borderColor: '#D7E1DA', borderRadius: 9, borderWidth: 1, marginTop: 12, padding: 14 },
   scannedRouteHeading: { alignItems: 'flex-start', flexDirection: 'row', justifyContent: 'space-between' },
-  scannedRouteCode: { color: '#101A14', fontSize: 17, fontWeight: '800' },
-  scannedRouteName: { color: '#65746A', fontSize: 12, fontWeight: '600', marginTop: 3 },
-  availableBadge: { backgroundColor: '#E4F6EA', borderRadius: 15, color: '#008C3A', fontSize: 10, fontWeight: '800', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 6 },
+  scannedRouteCode: {color:'#161A22',fontSize:20,fontWeight:'700', fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  scannedRouteName: {color:'#626A79',fontSize:14,marginTop:5, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  availableBadge: {backgroundColor:'#009B64',borderRadius:14,color:'#FFFFFF',fontSize:12,overflow:'hidden',paddingHorizontal:10,paddingVertical:3, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   scannedRouteMeta: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10, marginTop: 10, rowGap: 7 },
-  routeMetaItem: { color: '#314139', fontSize: 11, width: '50%' },
-  selectRouteButton: { alignItems: 'center', backgroundColor: '#008C3A', borderRadius: 8, height: 45, justifyContent: 'center' },
-  selectRouteButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  catalogSafe: { flex: 1, backgroundColor: '#F5FAF7' },
-  catalogSearchRow: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: '#CCD9D0', borderRadius: 8, borderWidth: 1, flexDirection: 'row', height: 48, marginHorizontal: 16, marginTop: 14 },
-  catalogSearchInput: { color: '#1B2820', flex: 1, fontSize: 15, height: '100%', paddingHorizontal: 13, paddingVertical: 0 },
-  catalogSearchIcon: { color: '#738078', fontSize: 26, paddingHorizontal: 12 },
+  routeMetaItem: {color:'#58606F',fontSize:13,width:'50%', fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  selectRouteButton: { alignItems: 'center', backgroundColor: '#136559', borderRadius: 8, height: 45, justifyContent: 'center' },
+  selectRouteButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  catalogSafe: {flex:1,backgroundColor:brand.paper},
+  catalogSearchRow: {alignItems:'center',backgroundColor:'white',borderRadius:18,flexDirection:'row-reverse',height:48,marginHorizontal:20,marginTop:8,marginBottom:12},
+  catalogSearchInput: {flex:1,color:'#333946',fontSize:14,paddingVertical:8,paddingRight:14, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  catalogSearchIcon: { color: '#738078', fontSize: 26, paddingHorizontal: 12 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   catalogContent: { flexGrow: 1, paddingBottom: 28, paddingHorizontal: 16, paddingTop: 12 },
   catalogRouteCard: { backgroundColor: '#FFFFFF', borderColor: '#D4DFD7', borderRadius: 9, borderWidth: 1, marginBottom: 11, padding: 14 },
   catalogRouteTaken: { backgroundColor: '#F0F3F1' },
   catalogRouteHeadingCopy: { flex: 1, paddingRight: 10 },
   catalogMuted: { color: '#6E7A72' },
-  takenBadge: { color: '#65736A', fontSize: 10, fontWeight: '800', paddingHorizontal: 7, paddingVertical: 6 },
-  routeTakenBy: { color: '#607068', fontSize: 11, fontWeight: '700', marginBottom: 10, marginTop: -1 },
-  catalogSelectButton: { alignItems: 'center', backgroundColor: '#008C3A', borderRadius: 8, height: 45, justifyContent: 'center' },
+  takenBadge: { color: '#65736A', fontSize: 10, fontWeight: '800', paddingHorizontal: 7, paddingVertical: 6 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  routeTakenBy: { color: '#607068', fontSize: 11, fontWeight: '700', marginBottom: 10, marginTop: -1 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  catalogSelectButton: { alignItems: 'center', backgroundColor: '#136559', borderRadius: 8, height: 45, justifyContent: 'center' },
   catalogSelectDisabled: { backgroundColor: '#D6DCDA' },
-  catalogSelectText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  catalogSelectText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   catalogSelectTextDisabled: { color: '#98A19C' },
   catalogEmpty: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: '#D7E1DA', borderRadius: 10, borderWidth: 1, marginTop: 6, padding: 28 },
-  catalogEmptyTitle: { color: '#1D2A22', fontSize: 17, fontWeight: '800' },
-  catalogEmptyText: { color: '#68766D', fontSize: 12, lineHeight: 18, marginTop: 6, textAlign: 'center' },
-  routeCatalogCard: { backgroundColor: '#FFFFFF', borderColor: '#D4DFD7', borderRadius: 9, borderWidth: 1, marginBottom: 11, padding: 14 },
-  inactiveBadge: { backgroundColor: '#ECEFED', borderRadius: 15, color: '#6D7671', fontSize: 10, fontWeight: '800', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 6 },
-  catalogChevron: { color: '#536159', fontSize: 20, lineHeight: 23, marginLeft: 8 },
+  catalogEmptyTitle: { color: '#1D2A22', fontSize: 17, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  catalogEmptyText: { color: '#68766D', fontSize: 12, lineHeight: 18, marginTop: 6, textAlign: 'center' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  routeCatalogCard: {backgroundColor:'white',borderRadius:22,padding:18,marginBottom:12},
+  inactiveBadge: { backgroundColor: '#ECEFED', borderRadius: 15, color: '#6D7671', fontSize: 10, fontWeight: '800', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 6 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  catalogChevron: { color: '#536159', fontSize: 20, lineHeight: 23, marginLeft: 8 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   catalogExpanded: { borderTopColor: '#E1E8E3', borderTopWidth: 1, marginTop: 4, paddingTop: 10 },
-  catalogExpandedText: { color: '#59675F', fontSize: 11, lineHeight: 18 },
-  historySafe: { flex: 1, backgroundColor: '#F5FAF7' },
-  historyContent: { padding: 16, paddingBottom: 28 },
+  catalogExpandedText: { color: '#59675F', fontSize: 11, lineHeight: 18 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  historySafe: {flex:1,backgroundColor:brand.paper},
+  historyContent: {flexGrow:1,padding:18,paddingBottom:24},
   historyCard: { backgroundColor: '#FFFFFF', borderColor: '#D5E0D8', borderRadius: 9, borderWidth: 1, marginBottom: 12, padding: 14 },
-  historyRouteCode: { color: '#101A14', fontSize: 18, fontWeight: '800' },
-  historyRouteName: { color: '#65736A', fontSize: 12, fontWeight: '700', marginBottom: 10, marginTop: 2 },
+  historyRouteCode: { color: '#101A14', fontSize: 18, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  historyRouteName: { color: '#65736A', fontSize: 12, fontWeight: '700', marginBottom: 10, marginTop: 2 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   historyProgressHeading: { alignItems: 'flex-end', flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
-  historyProgressValue: { color: '#101A14', fontSize: 17, fontWeight: '800' },
-  historyProgressLabel: { color: '#6B786F', fontSize: 10 },
+  historyProgressValue: { color: '#101A14', fontSize: 17, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  historyProgressLabel: { color: '#6B786F', fontSize: 10 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   historyTrack: { backgroundColor: '#E5EBE7', borderRadius: 5, height: 10, marginBottom: 5, marginTop: 3, overflow: 'hidden' },
-  historyFill: { backgroundColor: '#008C3A', borderRadius: 5, height: '100%' },
+  historyFill: { backgroundColor: '#136559', borderRadius: 5, height: '100%' },
   deliveryStats: { flexDirection: 'row', gap: 8, marginTop: 10 },
   deliveryStat: { alignItems: 'center', borderColor: '#D7E0DA', borderRadius: 8, borderWidth: 1, flex: 1, minHeight: 80, justifyContent: 'center', padding: 8 },
-  deliveryStatComplete: { color: '#008C3A', fontSize: 20, fontWeight: '800' },
-  deliveryStatPartial: { color: '#E99A00', fontSize: 20, fontWeight: '800' },
-  deliveryStatMissing: { color: '#E63D48', fontSize: 20, fontWeight: '800' },
-  deliveryStatLabel: { color: '#617068', fontSize: 10, lineHeight: 16, marginTop: 3, textAlign: 'center' },
-  historySectionTitle: { color: '#1B2820', fontSize: 13, fontWeight: '800', marginBottom: 10 },
+  deliveryStatComplete: { color: '#136559', fontSize: 20, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  deliveryStatPartial: { color: '#E99A00', fontSize: 20, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  deliveryStatMissing: { color: '#E63D48', fontSize: 20, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  deliveryStatLabel: { color: '#617068', fontSize: 10, lineHeight: 16, marginTop: 3, textAlign: 'center' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  historySectionTitle: { color: '#1B2820', fontSize: 13, fontWeight: '800', marginBottom: 10 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   hospitalHistoryRow: { alignItems: 'center', flexDirection: 'row', minHeight: 28 },
-  hospitalHistoryCheck: { color: '#728079', fontSize: 14, width: 22 },
-  hospitalHistoryName: { color: '#344139', flex: 1, fontSize: 11 },
-  hospitalCompleted: { color: '#008C3A', fontSize: 10 },
-  hospitalPending: { color: '#C77A00', fontSize: 10 },
-  moreHospitals: { color: '#68776E', fontSize: 10, marginTop: 5 },
+  hospitalHistoryCheck: { color: '#728079', fontSize: 14, width: 22 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  hospitalHistoryName: { color: '#344139', flex: 1, fontSize: 11 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  hospitalCompleted: { color: '#136559', fontSize: 10 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  hospitalPending: { color: '#C77A00', fontSize: 10 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  moreHospitals: { color: '#68776E', fontSize: 10, marginTop: 5 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   pendingDelivery: { backgroundColor: '#FFF4D8', borderColor: '#F2C35D', borderRadius: 8, borderWidth: 1, marginBottom: 9, padding: 11 },
-  pendingDeliveryTitle: { color: '#754900', fontSize: 11, fontWeight: '800' },
-  pendingDeliveryText: { color: '#754900', fontSize: 10, fontWeight: '700', marginTop: 3 },
+  pendingDeliveryTitle: { color: '#754900', fontSize: 11, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  pendingDeliveryText: { color: '#754900', fontSize: 10, fontWeight: '700', marginTop: 3 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   pendingWarning: { backgroundColor: '#FFF0F1', borderColor: '#F4B8BD', borderRadius: 8, borderWidth: 1, marginBottom: 9, padding: 11 },
-  pendingWarningText: { color: '#C51F2D', fontSize: 10, fontWeight: '800' },
+  pendingWarningText: { color: '#C51F2D', fontSize: 10, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   reviewPendingButton: { alignItems: 'center', borderColor: '#8ECCA6', borderRadius: 8, borderWidth: 1, height: 44, justifyContent: 'center', marginBottom: 9 },
-  reviewPendingText: { color: '#008C3A', fontSize: 12, fontWeight: '800' },
+  reviewPendingText: { color: '#136559', fontSize: 12, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   finishIncidentButton: { alignItems: 'center', backgroundColor: '#EA4650', borderRadius: 8, height: 44, justifyContent: 'center' },
-  finishIncidentText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  finishIncidentText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   hospitalHeading: { marginBottom: 34 },
-  hospitalName: { color: '#143B24', fontSize: 20, fontWeight: '800', marginBottom: 4 },
-  hospitalGreeting: { color: '#143B24', fontSize: 18, fontWeight: '800' },
-  hospitalQuestion: { color: '#143B24', fontSize: 16, fontWeight: '800', marginTop: 5, marginBottom: 18 },
+  hospitalName: { color: '#143B24', fontSize: 20, fontWeight: '800', marginBottom: 4 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  hospitalGreeting: { color: '#143B24', fontSize: 18, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  hospitalQuestion: { color: '#143B24', fontSize: 16, fontWeight: '800', marginTop: 5, marginBottom: 18 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   hospitalAction: { alignItems: 'center', backgroundColor: '#fff', borderColor: '#D7E6DB', borderRadius: 14, borderWidth: 1, flexDirection: 'row', marginBottom: 12, padding: 16 },
   actionIcon: { alignItems: 'center', backgroundColor: '#E4F5EA', borderRadius: 21, height: 42, justifyContent: 'center', marginRight: 13, width: 42 },
-  actionIconText: { color: '#008C3A', fontSize: 24, fontWeight: '800' },
+  actionIconText: { color: '#136559', fontSize: 24, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   actionCopy: { flex: 1 },
-  actionTitle: { color: '#143B24', fontSize: 15, fontWeight: '800' },
-  actionText: { color: '#627D6B', fontSize: 12, lineHeight: 17, marginTop: 3 },
+  actionTitle: { color: '#143B24', fontSize: 15, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  actionText: { color: '#627D6B', fontSize: 12, lineHeight: 17, marginTop: 3 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   notificationBadge: { alignItems: 'center', backgroundColor: '#E93434', borderRadius: 15, height: 30, justifyContent: 'center', marginLeft: 8, minWidth: 30, paddingHorizontal: 6 },
-  notificationBadgeText: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  notificationBadgeText: { color: '#fff', fontSize: 12, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   bottomNav: { height: 72, flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#D7E6DB', justifyContent: 'space-around', paddingTop: 8 },
   navItem: { flex: 1, alignItems: 'center', gap: 2 },
-  navIcon: { color: '#7B8F82', fontSize: 19, fontWeight: '700' },
-  navLabel: { color: '#7B8F82', fontSize: 10, fontWeight: '700' },
-  navActive: { color: '#008C3A' },
+  navIcon: { color: '#7B8F82', fontSize: 19, fontWeight: '700' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  navLabel: { color: '#7B8F82', fontSize: 10, fontWeight: '700' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  navActive: { color: '#136559' },
   profileSafe: { flex: 1, backgroundColor: '#F3F8F5' },
   profileHeader: { backgroundColor: '#007D31', borderBottomLeftRadius: 24, borderBottomRightRadius: 24, height: 142, paddingHorizontal: 17 },
-  profilePageTitle: { color: '#FFFFFF', fontSize: 29, fontWeight: '800', marginLeft: 4, marginTop: 5 },
-  profileContent: { paddingBottom: 28, paddingHorizontal: 16 },
-  profileMainCard: { backgroundColor: '#FFFFFF', borderRadius: 20, elevation: 4, marginTop: 12, padding: 18, shadowColor: '#173D27', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.1, shadowRadius: 18 },
+  profilePageTitle: { color: '#FFFFFF', fontSize: 29, fontWeight: '800', marginLeft: 4, marginTop: 5 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileContent: {paddingHorizontal:12,paddingBottom:24},
+  profileMainCard: {backgroundColor:'white',padding:18,borderRadius:24,marginTop:10},
   profileIdentity: { alignItems: 'center', flexDirection: 'row' },
-  profileAvatar: { alignItems: 'center', backgroundColor: '#DDF0E4', borderRadius: 46, height: 92, justifyContent: 'center', position: 'relative', width: 92 },
-  profileAvatarIcon: { color: '#217E47', fontSize: 54 },
-  profileCameraBadge: { alignItems: 'center', backgroundColor: '#008C3A', borderColor: '#FFFFFF', borderRadius: 15, borderWidth: 2, bottom: 2, height: 30, justifyContent: 'center', position: 'absolute', right: 0, width: 30 },
-  profileCameraIcon: { color: '#FFFFFF', fontSize: 14 },
-  profileIdentityCopy: { flex: 1, marginLeft: 18 },
-  profileFullName: { color: '#0D1711', fontSize: 21, fontWeight: '800' },
-  profilePosition: { color: '#008C3A', fontSize: 13, fontWeight: '800', marginBottom: 5, marginTop: 2 },
-  profileContact: { color: '#607068', fontSize: 12, lineHeight: 19 },
+  profileAvatar: {alignItems:'center',backgroundColor:'#EDF2E8',borderRadius:40,height:78,width:78,justifyContent:'center',position:'relative'},
+  profileAvatarIcon: { color: '#217E47', fontSize: 54 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileCameraBadge: { alignItems: 'center', backgroundColor: '#136559', borderColor: '#FFFFFF', borderRadius: 15, borderWidth: 2, bottom: 2, height: 30, justifyContent: 'center', position: 'absolute', right: 0, width: 30 },
+  profileCameraIcon: { color: '#FFFFFF', fontSize: 14 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileIdentityCopy: {flex:1,marginLeft:22},
+  profileFullName: {color:'#11151B',fontSize:25,fontWeight:'700', fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profilePosition: {color:'#136559',fontSize:15,fontWeight:'600',marginTop:3, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileContact: { color: '#607068', fontSize: 12, lineHeight: 19 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   profileDivider: { backgroundColor: '#DDE5DF', height: 1, marginVertical: 16 },
   profileInfoGrid: { flexDirection: 'row' },
   profileInfoItem: { alignItems: 'center', flex: 1 },
   profileInfoDivider: { backgroundColor: '#DDE5DF', width: 1 },
   profileInfoIcon: { alignItems: 'center', backgroundColor: '#E8F6ED', borderRadius: 13, height: 42, justifyContent: 'center', marginBottom: 7, width: 42 },
-  profileInfoIconText: { color: '#008C3A', fontSize: 21 },
-  profileInfoLabel: { color: '#19251E', fontSize: 10, fontWeight: '800' },
-  profileInfoValue: { color: '#303D35', fontSize: 11, marginTop: 5, textAlign: 'center' },
-  profileSectionLabel: { color: '#647369', fontSize: 12, fontWeight: '800', marginBottom: 8, marginLeft: 4, marginTop: 18 },
-  quickActions: { backgroundColor: '#FFFFFF', borderRadius: 14, flexDirection: 'row', overflow: 'hidden' },
-  quickAction: { alignItems: 'center', borderRightColor: '#DDE5DF', borderRightWidth: 1, flex: 1, minHeight: 78, justifyContent: 'center', paddingHorizontal: 4 },
-  quickActionIcon: { color: '#008C3A', fontSize: 23, marginBottom: 6 },
-  quickActionLabel: { color: '#17221B', fontSize: 9, fontWeight: '800', lineHeight: 12, textAlign: 'center' },
-  accountCard: { backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 14 },
-  accountRow: { alignItems: 'center', flexDirection: 'row', height: 56 },
-  accountIcon: { alignItems: 'center', justifyContent: 'center', marginRight: 16, width: 26 },
-  accountLabel: { color: '#17221B', flex: 1, fontSize: 14, fontWeight: '800' },
-  accountArrow: { color: '#18231C', fontSize: 27 },
+  profileInfoIconText: { color: '#136559', fontSize: 21 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileInfoLabel: { color: '#19251E', fontSize: 10, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileInfoValue: { color: '#303D35', fontSize: 11, marginTop: 5, textAlign: 'center' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileSectionLabel: {color:'#313744',fontSize:16,marginTop:18,marginBottom:12, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  quickActions: {flexDirection:'row',justifyContent:'space-between',padding:18,backgroundColor:'white',borderRadius:22},
+  quickAction: {alignItems:'center',flex:1},
+  quickActionIcon: {marginBottom:0},
+  quickActionLabel: {color:'#252A35',fontSize:12,textAlign:'center',marginTop:7, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  accountCard: {backgroundColor:'white',borderRadius:22,paddingHorizontal:16,marginTop:18},
+  accountRow: {flexDirection:'row',alignItems:'center',paddingVertical:18,gap:10},
+  accountIcon: {display:'none'},
+  accountLabel: {flex:1,color:'#171C25',fontSize:16, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  accountArrow: { color: '#18231C', fontSize: 27 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   accountDivider: { backgroundColor: '#DDE5DF', height: 1 },
-  profileStats: { backgroundColor: '#FFFFFF', borderRadius: 14, flexDirection: 'row', overflow: 'hidden' },
-  profileStat: { borderRightColor: '#DDE5DF', borderRightWidth: 1, flex: 1, minHeight: 143, padding: 9 },
-  profileStatIcon: { alignItems: 'center', backgroundColor: '#E7F5EC', borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },
-  profileStatIconText: { color: '#008C3A', fontSize: 18 },
-  profileStatValue: { color: '#008C3A', fontSize: 20, fontWeight: '800', marginTop: 7 },
-  profileStatLabel: { color: '#18231C', fontSize: 9, fontWeight: '800', lineHeight: 13, marginTop: 2 },
-  profileStatPeriod: { color: '#75827A', fontSize: 8, marginTop: 7 },
+  profileStats: {flexDirection:'row',flexWrap:'wrap',rowGap:20,padding:18,backgroundColor:'white',borderRadius:22},
+  profileStat: {width:'50%',paddingBottom:5},
+  profileStatIcon: {display:'none'},
+  profileStatIconText: { color: '#136559', fontSize: 18 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileStatValue: {fontSize:29,fontWeight:'700',color:'#181D26', fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileStatLabel: {fontSize:12,color:'#656C7A',marginTop:3, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileStatPeriod: {display:'none'},
   profileLogout: { alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 14, flexDirection: 'row', gap: 9, height: 54, justifyContent: 'center', marginTop: 18 },
-  profileLogoutText: { color: '#F0353F', fontSize: 15, fontWeight: '800' },
+  profileLogoutText: { color: '#F0353F', fontSize: 15, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   profileHero: { alignItems: 'center', paddingVertical: 24, marginBottom: 8 },
   profileInitial: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DDF3E5', marginBottom: 10 },
-  profileInitialText: { color: '#008C3A', fontSize: 31, fontWeight: '800' },
-  profileName: { color: '#143B24', fontSize: 20, fontWeight: '800' },
-  profileRole: { color: '#5C7865', fontSize: 13, marginTop: 4 },
-  outlineButton: { height: 48, borderRadius: 12, borderWidth: 1, borderColor: '#008C3A', alignItems: 'center', justifyContent: 'center' },
-  outlineButtonText: { color: '#008C3A', fontWeight: '800' },
+  profileInitialText: { color: '#136559', fontSize: 31, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileName: { color: '#143B24', fontSize: 20, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  profileRole: { color: '#5C7865', fontSize: 13, marginTop: 4 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  outlineButton: { height: 48, borderRadius: 12, borderWidth: 1, borderColor: '#136559', alignItems: 'center', justifyContent: 'center' },
+  outlineButtonText: { color: '#136559', fontWeight: '800' },
   releaseButton: { height: 46, borderRadius: 12, borderWidth: 1, borderColor: '#C46A6A', alignItems: 'center', justifyContent: 'center', marginTop: 10 },
   releaseButtonText: { color: '#B13C3C', fontWeight: '800' },
   warning: { backgroundColor: '#FFF8E6', padding: 16, borderRadius: 14, borderWidth: 1, borderColor: '#F6DF9C' },
   warningTitle: { color: '#8A5A00', fontWeight: '800', marginBottom: 5 },
-  warningText: { color: '#765B27', fontSize: 13, lineHeight: 19 },
+  warningText: { color: '#765B27', fontSize: 13, lineHeight: 19 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
 });
 
