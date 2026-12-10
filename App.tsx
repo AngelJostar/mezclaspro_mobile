@@ -421,11 +421,11 @@ function MobileApp() {
   };
 
   const Header = ({ title, back, subtitle = 'Prodifem · Mensajería' }: { title: string; back?: Screen; subtitle?: string }) => <View style={styles.header}>
-    {back ? <BackButton onPress={() => setScreen(back)} /> : <View style={styles.brand}><Text style={styles.brandText}>P</Text></View>}
-    <View><Text style={styles.headerTitle}>{title}</Text><Text style={styles.headerSubtitle}>{subtitle}</Text></View>
+    {back && <BackButton dark onPress={() => setScreen(back)} />}
+    <View style={styles.routeHeaderCopy}><BrandLogo width={138} /><Text style={styles.headerTitle}>{title}</Text><Text style={styles.headerSubtitle}>{subtitle}</Text></View>
   </View>;
 
-  const CourierToolbar = () => <View style={styles.courierToolbar}><Pressable accessibilityLabel="Abrir menú" onPress={() => setProfileOpen(true)} style={styles.courierToolbarButton}><Feather name="menu" size={24} color="#232631" /></Pressable><View style={{flex:1,marginLeft:14}}><BrandLogo width={148} /></View><View style={styles.courierToolbarActions}><Pressable accessibilityLabel="Notificaciones" onPress={() => void openNotifications()} style={styles.courierToolbarButton}><Feather name="bell" size={23} color="#232631" />{notifications.some(item => !item.read_at) && <View style={styles.notificationDot} />}</Pressable><Pressable accessibilityLabel="Perfil" onPress={() => setProfileOpen(true)} style={styles.initialAvatar}><Text style={styles.initialText}>{initials(mobileUser?.name)}</Text></Pressable></View></View>;
+  const CourierToolbar = () => <View style={styles.courierToolbar}><Pressable accessibilityLabel="Abrir menú" onPress={() => setProfileOpen(true)} style={styles.courierToolbarButton}><Feather name="menu" size={24} color="#232631" /></Pressable><View style={{flex:1,minWidth:0,marginLeft:14}}><BrandLogo width={Math.max(100, Math.min(148, windowWidth - 190))} /></View><View style={styles.courierToolbarActions}><Pressable accessibilityLabel="Notificaciones" onPress={() => void openNotifications()} style={styles.courierToolbarButton}><Feather name="bell" size={23} color="#232631" />{notifications.some(item => !item.read_at) && <View style={styles.notificationDot} />}</Pressable><Pressable accessibilityLabel="Perfil" onPress={() => setProfileOpen(true)} style={styles.initialAvatar}><Text style={styles.initialText}>{initials(mobileUser?.name)}</Text></Pressable></View></View>;
   if (screen === 'login') return <SafeAreaView style={styles.safe}>
     <StatusBar style="dark" />
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.loginKeyboard}>
@@ -779,8 +779,7 @@ function ProfileModal({ visible, mobileUser, historyRoutes, onClose, onLogout }:
   return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.notificationsOverlay}><Pressable accessibilityLabel="Cerrar perfil" style={styles.notificationsBackdrop} onPress={onClose} />
       <SafeAreaView style={[styles.notificationsSheet, {height: '98%'}]} edges={['bottom']}>
-        <View style={styles.notificationsHandle} />
-        <View style={styles.notificationsTitleRow}><Text style={styles.notificationsTitle}>Mi perfil</Text><Pressable accessibilityRole="button" accessibilityLabel="Cerrar perfil" onPress={onClose} style={styles.notificationsClose}><Feather name="x" size={27} color="#27332C" /></Pressable></View>
+        <View style={styles.sheetBrandHeader}><View style={styles.notificationsHandle} /><View style={styles.sheetBrandRow}><BrandLogo width={126} /><Pressable accessibilityRole="button" accessibilityLabel="Cerrar perfil" onPress={onClose} style={styles.notificationsClose}><Feather name="x" size={27} color="#27332C" /></Pressable></View><Text style={styles.sheetBrandTitle}>Mi perfil</Text></View>
       <ScrollView contentContainerStyle={styles.profileContent}>
         <View style={styles.profileMainCard}>
           <View style={styles.profileIdentity}><View style={styles.profileAvatar}><Text style={styles.profileInitials}>{initials(mobileUser?.name)}</Text><View style={styles.profileCameraBadge}><Feather name="camera" size={14} color="#FFFFFF" /></View></View><View style={styles.profileIdentityCopy}><Text style={styles.profileFullName}>{mobileUser?.name || 'Usuario Prodifem'}</Text><Text style={styles.profilePosition}>{profile?.position || 'Mensajero'}</Text></View></View><View style={styles.profileDetails}>{([['Correo',profile?.email || 'No registrado'],['Teléfono',profile?.phone || 'No registrado'],['Central',profile?.department || 'Sin asignar'],['Ingreso',profile?.hire_date ? new Date(`${profile.hire_date}T00:00:00`).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'}) : 'No registrada']] as const).map(([label,value])=><View key={label} style={styles.profileDetailRow}><Text style={styles.profileDetailLabel}>{label}</Text><Text style={styles.profileDetailValue}>{value}</Text></View>)}</View>
@@ -804,8 +803,7 @@ function NotificationsModal({ visible, tab, notifications, onTab, onClose, onRea
   return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.notificationsOverlay}><Pressable style={styles.notificationsBackdrop} onPress={onClose} />
       <SafeAreaView style={styles.notificationsSheet} edges={['bottom']}>
-        <View style={styles.notificationsHandle} />
-        <View style={styles.notificationsTitleRow}><Feather name="bell" size={25} color="#009447" /><Text style={styles.notificationsTitle}>Notificaciones</Text><Pressable accessibilityLabel="Cerrar notificaciones" onPress={onClose} style={styles.notificationsClose}><Feather name="x" size={27} color="#27332C" /></Pressable></View>
+        <View style={styles.sheetBrandHeader}><View style={styles.notificationsHandle} /><View style={styles.sheetBrandRow}><BrandLogo width={126} /><Pressable accessibilityRole="button" accessibilityLabel="Cerrar notificaciones" onPress={onClose} style={styles.notificationsClose}><Feather name="x" size={27} color="#27332C" /></Pressable></View><Text style={styles.sheetBrandTitle}>Notificaciones</Text></View>
         <View style={styles.notificationsTabs}><Pressable onPress={() => onTab('all')} style={[styles.notificationsTab, tab === 'all' && styles.notificationsTabActive]}><Text style={[styles.notificationsTabText, tab === 'all' && styles.notificationsTabTextActive]}>Todas</Text></Pressable><Pressable onPress={() => onTab('unread')} style={[styles.notificationsTab, tab === 'unread' && styles.notificationsTabActive]}><Text style={[styles.notificationsTabText, tab === 'unread' && styles.notificationsTabTextActive]}>No leídas</Text>{unreadCount > 0 ? <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{unreadCount}</Text></View> : null}</Pressable></View>
         <ScrollView contentContainerStyle={styles.notificationsList}>{items.length ? items.map((item) => { const appearance = notificationAppearance(item.kind); return <View key={item.id} style={styles.notificationCard}><View style={[styles.notificationIconCircle, { backgroundColor: appearance.background }]}><Feather name={appearance.icon} size={24} color={appearance.color} /></View><View style={styles.notificationCopy}><View style={styles.notificationCardHeader}><Text style={styles.notificationCardTitle}>{item.title}</Text><Text style={styles.notificationTime}>{item.relative_time}</Text></View><Text style={styles.notificationBody}>{item.message}</Text></View>{!item.read_at ? <View style={styles.notificationUnreadDot} /> : null}</View>; }) : <View style={styles.notificationsEmpty}><Feather name="check-circle" size={34} color="#009447" /><Text style={styles.notificationsEmptyText}>{tab === 'unread' ? 'No tienes notificaciones sin leer' : 'Todavía no tienes notificaciones'}</Text></View>}</ScrollView>
         <Pressable onPress={onReadAll} style={styles.readAllButton}><Feather name="check" size={19} color="#009447" /><Text style={styles.readAllText}>Marcar todas como leídas</Text></Pressable>
@@ -902,11 +900,12 @@ const styles = brandStyles({
   authMessage: { backgroundColor: '#FFF3F3', borderColor: '#F1B9B9', borderRadius: 10, borderWidth: 1, marginTop: 12, padding: 11 },
   authMessageText: { color: '#A22929', fontSize: 12, lineHeight: 18, textAlign: 'center' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   note: { color: '#8795A5', fontSize: 10, textAlign: 'center', marginTop: 16 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
-  header: { height: 80, backgroundColor: '#136559', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18 },
+  header: { minHeight: 100, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 14, gap: 12 },
+  routeHeaderCopy: { flex: 1, minWidth: 0, gap: 5 },
   brand: { width: 39, height: 39, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginRight: 11 },
   brandText: { color: '#136559', fontWeight: '800', fontSize: 24 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
-  headerTitle: { color: '#fff', fontSize: 18, fontWeight: '700' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
-  headerSubtitle: { color: '#D7F1E0', fontSize: 12, marginTop: 2 , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  headerTitle: { color: brand.ink, fontSize: 18, fontWeight: '600' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
+  headerSubtitle: { color: brand.muted, fontSize: 11, fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   back: { width: 39, height: 39, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#007631', marginRight: 11 },
   backText: { color: '#fff', fontSize: 32, lineHeight: 35, fontWeight: '300' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },
   content: { padding: 20, paddingBottom: 36 },
@@ -980,6 +979,9 @@ const styles = brandStyles({
   notificationsOverlay: { backgroundColor: 'rgba(13, 29, 19, 0.42)', flex: 1, justifyContent: 'flex-end' },
   notificationsBackdrop: { flex: 1 },
   notificationsSheet: {backgroundColor:brand.paper,borderTopLeftRadius:30,borderTopRightRadius:30,height:'91%',overflow:'hidden',paddingHorizontal:18},
+  sheetBrandHeader: { backgroundColor: '#FFFFFF', borderRadius: 22, paddingHorizontal: 15, paddingBottom: 16, marginTop: 8, marginBottom: 14 },
+  sheetBrandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  sheetBrandTitle: { color: brand.ink, fontSize: 24, fontWeight: '600', letterSpacing: -0.5, marginTop: 12 },
   notificationsHandle: { alignSelf: 'center', backgroundColor: '#C7CECA', borderRadius: 2, height: 4, marginBottom: 17, marginTop: 14, width: 46 },
   notificationsTitleRow: { alignItems: 'center', flexDirection: 'row', gap: 12, marginBottom: 15 },
   notificationsTitle: { color: '#101A14', flex: 1, fontSize: 25, fontWeight: '800' , fontFamily: Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System' },

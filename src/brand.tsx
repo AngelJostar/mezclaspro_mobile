@@ -5,7 +5,7 @@ export const brand = { ink: '#102939', muted: '#4B6065', paper: '#F6F6F2', surfa
 export const brandFont = Platform.OS === 'web' ? 'Arial' : Platform.OS === 'android' ? 'sans-serif' : 'System';
 
 export function BrandLogo({ width = 150 }: { width?: number }) {
-  return <Image accessibilityLabel="PROMESA · Prodifem Mezclas Estériles" source={require('../assets/promesa-brand.webp')} resizeMode="contain" style={{ width, height: width * 0.206 }} />;
+  return <Image accessibilityLabel="PROMESA · Prodifem Mezclas Estériles" source={require('../assets/promesa-brand.webp')} resizeMode="contain" style={{ width, maxWidth: '100%', height: width * 0.206 }} />;
 }
 
 /** Keep the functional layouts while sharing the public PROMESA brand palette. */
